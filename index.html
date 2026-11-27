@@ -89,6 +89,7 @@ input[type=range]{flex:1;width:100%;accent-color:var(--acc);height:32px}
 .dlg{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:none;place-items:center;padding:20px}.dlg.show{display:grid}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(380px,100%)}.card h4{margin:0 0 6px;font-size:17px}.card p{margin:0 0 10px;color:var(--mute);font-size:14px}
 .card input{width:100%;height:48px;border-radius:10px;border:1px solid var(--line);background:#0f151b;color:var(--ink);padding:0 12px;font-size:18px}
+body.fs header{display:none}body.fs .app{grid-template-rows:minmax(0,1fr) auto auto}
 @media(prefers-reduced-motion:reduce){.sheet,#toast{transition:none}}
 </style>
 </head>
@@ -97,6 +98,7 @@ input[type=range]{flex:1;width:100%;accent-color:var(--acc);height:32px}
 <header>
   <span class="mk"><svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="기석샘 로고"><defs><radialGradient id="ks-glow"><stop offset="0" stop-color="#FFF6D2"/><stop offset=".35" stop-color="#FFD15C" stop-opacity=".85"/><stop offset="1" stop-color="#FFD15C" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="49" fill="url(#ks-glow)"/><g stroke="#FFD15C" stroke-width="3.5" stroke-linecap="round"><line x1="50" y1="6" x2="50" y2="14" transform="rotate(0 50 50)"/><line x1="50" y1="6" x2="50" y2="14" transform="rotate(45 50 50)"/><line x1="50" y1="6" x2="50" y2="14" transform="rotate(90 50 50)"/><line x1="50" y1="6" x2="50" y2="14" transform="rotate(135 50 50)"/><line x1="50" y1="6" x2="50" y2="14" transform="rotate(180 50 50)"/><line x1="50" y1="6" x2="50" y2="14" transform="rotate(225 50 50)"/><line x1="50" y1="6" x2="50" y2="14" transform="rotate(270 50 50)"/><line x1="50" y1="6" x2="50" y2="14" transform="rotate(315 50 50)"/></g><circle cx="50" cy="50" r="27" fill="#E9F8FF" stroke="#36B5F0" stroke-width="4"/><circle cx="50" cy="50" r="18" fill="url(#ks-glow)" opacity=".55"/><g stroke="#9cb7cc" stroke-width="2.4" stroke-linecap="round"><line x1="45.6" y1="29" x2="54.4" y2="29"/><line x1="39.6" y1="33" x2="60.4" y2="33"/><line x1="40.2" y1="37" x2="59.8" y2="37"/><line x1="55.7" y1="45" x2="44.3" y2="45"/><line x1="60.8" y1="49" x2="39.2" y2="49"/><line x1="59.0" y1="53" x2="41.0" y2="53"/><line x1="43.1" y1="61" x2="56.9" y2="61"/><line x1="39.0" y1="65" x2="61.0" y2="65"/><line x1="42.0" y1="69" x2="58.0" y2="69"/></g><path d="M50.0 27 L47.8 28 L45.6 29 L43.7 30 L42.0 31 L40.6 32 L39.6 33 L39.1 34 L39.0 35 L39.4 36 L40.2 37 L41.5 38 L43.1 39 L44.9 40 L47.0 41 L49.2 42 L51.5 43 L53.7 44 L55.7 45 L57.5 46 L59.0 47 L60.1 48 L60.8 49 L61.0 50 L60.8 51 L60.1 52 L59.0 53 L57.5 54 L55.7 55 L53.7 56 L51.5 57 L49.2 58 L47.0 59 L44.9 60 L43.1 61 L41.5 62 L40.2 63 L39.4 64 L39.0 65 L39.1 66 L39.6 67 L40.6 68 L42.0 69 L43.7 70 L45.6 71 L47.8 72 L50.0 73" fill="none" stroke="#36B5F0" stroke-width="4" stroke-linecap="round"/><path d="M50.0 27 L52.2 28 L54.4 29 L56.3 30 L58.0 31 L59.4 32 L60.4 33 L60.9 34 L61.0 35 L60.6 36 L59.8 37 L58.5 38 L56.9 39 L55.1 40 L53.0 41 L50.8 42 L48.5 43 L46.3 44 L44.3 45 L42.5 46 L41.0 47 L39.9 48 L39.2 49 L39.0 50 L39.2 51 L39.9 52 L41.0 53 L42.5 54 L44.3 55 L46.3 56 L48.5 57 L50.8 58 L53.0 59 L55.1 60 L56.9 61 L58.5 62 L59.8 63 L60.6 64 L61.0 65 L60.9 66 L60.4 67 L59.4 68 L58.0 69 L56.3 70 L54.4 71 L52.2 72 L50.0 73" fill="none" stroke="#F5A623" stroke-width="4" stroke-linecap="round"/></svg></span><span class="wm">기석<b>샘</b></span><span class="sub">휴대폰 현미경</span>
   <span class="sp"></span>
+  <button class="ib" id="fsBtn" aria-label="전체 화면" title="전체 화면"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <button class="ib" id="galBtn2" aria-label="찍은 사진·동영상 보기" title="사진함"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></button>
   <button class="ib" id="setBtn" aria-label="설정" title="설정"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -104,7 +106,9 @@ input[type=range]{flex:1;width:100%;accent-color:var(--acc);height:32px}
   <canvas id="cv"></canvas>
   <div class="chips">
     <button class="chip" id="cTorch" hidden>플래시</button>
+    <button class="chip" id="cFsOut" hidden>전체 화면 끝내기</button>
     <button class="chip" id="cFreeze">정지</button>
+    <button class="chip" id="cFill">전체 보기</button>
     <button class="chip" id="cFocus" hidden>초점 자동</button>
     <button class="chip" id="cCam">카메라 바꾸기</button>
     <button class="chip" id="cUndo">되돌리기</button>
@@ -170,7 +174,7 @@ input[type=range]{flex:1;width:100%;accent-color:var(--acc);height:32px}
 const $=id=>document.getElementById(id);
 const cv=$('cv'),cx=cv.getContext('2d'),vid=$('vid'),still=document.createElement('canvas');
 const ls={get(k,d){try{const v=localStorage.getItem('mphone_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('mphone_'+k,JSON.stringify(v))}catch(e){}}};
-const S={stream:null,track:null,caps:{},facing:'environment',mode:'view',frozen:false,W:0,H:0,z:1,px:0,py:0,lines:[],count:[],bac:null,pend:null,hist:[],shots:[],rec:null,torch:false,hwZoom:false,zoomV:1,col:ls.get('col','#ffe14d'),calib:ls.get('calib',null),fixBac:false};
+const S={fill:ls.get('fill',true),stream:null,track:null,caps:{},facing:'environment',mode:'view',frozen:false,W:0,H:0,z:1,px:0,py:0,lines:[],count:[],bac:null,pend:null,hist:[],shots:[],rec:null,torch:false,hwZoom:false,zoomV:1,col:ls.get('col','#ffe14d'),calib:ls.get('calib',null),fixBac:false};
 const z2=n=>String(n).padStart(2,'0'),f1=v=>Math.abs(v)>=100?v.toFixed(0):Math.abs(v)>=10?v.toFixed(1):v.toFixed(2);
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3000)}
 const HINT={view:'',line:'두 점을 차례로 누르면 그 사이 길이를 재요',count:'하나씩 눌러 세요 · 센 점을 다시 누르면 지워요',bac:'',calib:'대물 마이크로미터 눈금의 시작점과 끝점을 차례로 누르세요'};
@@ -210,6 +214,11 @@ $('zoom').addEventListener('input',e=>{const v=+e.target.value;$('zoomV').textCo
 function updFreeze(){$('cFreeze').textContent=S.frozen?'실시간':'정지';$('cFreeze').classList.toggle('on',S.frozen)}
 function freeze(on){if(!S.stream&&on)return;if(on&&!S.frozen){still.width=S.W;still.height=S.H;still.getContext('2d').drawImage(vid,0,0,S.W,S.H);S.frozen=true}else if(!on&&S.frozen){S.frozen=false;S.W=vid.videoWidth;S.H=vid.videoHeight;if(S.hwZoom)$('zoom').value=S.zoomV}updFreeze()}
 $('cFreeze').onclick=()=>freeze(!S.frozen);
+function updFill(){$('cFill').textContent=S.fill?'전체 보기':'화면 채우기';$('cFill').title=S.fill?'잘린 가장자리까지 영상 전체를 봐요':'화면을 꽉 채워 크게 봐요'}
+$('cFill').onclick=()=>{S.fill=!S.fill;ls.set('fill',S.fill);S.px=S.py=0;clampPan();updFill();toast(S.fill?'화면을 꽉 채웠어요 · 가장자리는 끌어서 볼 수 있어요':'영상 전체가 보이게 했어요')};updFill();
+async function goFS(on){try{if(on){await document.documentElement.requestFullscreen({navigationUI:'hide'});try{await screen.orientation.lock('portrait')}catch(e){}}else if(document.fullscreenElement)await document.exitFullscreen()}catch(e){toast('이 브라우저는 전체 화면을 지원하지 않아요')}}
+$('fsBtn').onclick=()=>goFS(true);$('cFsOut').onclick=()=>goFS(false);
+document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;document.body.classList.toggle('fs',on);$('cFsOut').hidden=!on;S.px=S.py=0});
 function src(){return S.frozen?still:(S.stream?vid:null)}
 
 /* ---------- 보정 ---------- */
@@ -220,7 +229,7 @@ $('calReset').onclick=()=>{S.calib=null;ls.set('calib',null);calInfo();toast('�
 /* ---------- 화면 ---------- */
 function rs(){const d=devicePixelRatio||1,r=cv.getBoundingClientRect();cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
 new ResizeObserver(rs).observe(cv);
-function view(){const d=devicePixelRatio||1,cw=cv.width/d,ch=cv.height/d;if(!S.W)return null;const b=Math.min(cw/S.W,ch/S.H),sc=b*S.z,ox=(cw-S.W*sc)/2+S.px,oy=(ch-S.H*sc)/2+S.py;return {cw,ch,sc,ox,oy}}
+function view(){const d=devicePixelRatio||1,cw=cv.width/d,ch=cv.height/d;if(!S.W)return null;const b=(S.fill?Math.max:Math.min)(cw/S.W,ch/S.H),sc=b*S.z,ox=(cw-S.W*sc)/2+S.px,oy=(ch-S.H*sc)/2+S.py;return {cw,ch,sc,ox,oy}}
 function setZ(z,mx,my){const v0=view();S.z=Math.max(1,Math.min(8,z));if(v0&&mx!=null){const v1=view();const ix=(mx-v0.ox)/v0.sc,iy=(my-v0.oy)/v0.sc;S.px+=mx-(v1.ox+ix*v1.sc);S.py+=my-(v1.oy+iy*v1.sc)}clampPan();if(!S.hwZoom||S.frozen){$('zoom').value=S.z;$('zoomV').textContent=S.z.toFixed(1)+'×'}}
 function clampPan(){const v=view();if(!v)return;const mx=Math.max(0,(S.W*v.sc-v.cw)/2),my=Math.max(0,(S.H*v.sc-v.ch)/2);S.px=Math.max(-mx,Math.min(mx,S.px));S.py=Math.max(-my,Math.min(my,S.py))}
 const toImg=(x,y,v)=>({x:(x-v.ox)/v.sc,y:(y-v.oy)/v.sc});
