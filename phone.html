@@ -124,6 +124,28 @@ body.measure .undo{display:grid}
 #recT{top:10px;right:auto;left:50%;transform:translateX(-50%)}
 body.fs .top{display:none}body.fs .app{grid-template-rows:minmax(0,1fr) auto}
 body.fs #cFsOut{display:grid;position:fixed;top:10px;right:10px;z-index:5;background:rgba(0,0,0,.5)}
+
+/* 작게 줄인 크기 */
+.top{min-height:40px;padding:3px 6px}
+.ti{width:34px;height:34px}.ti svg{width:19px;height:19px}
+.brand .mk{width:20px;height:20px}.brand .wm{font-size:15px}
+.ctrl{gap:8px;padding-bottom:8px}
+.pills{padding:3px;gap:2px;border-radius:18px}
+.pill{min-width:30px;height:30px;padding:0 4px;font-size:12.5px;border-radius:15px}.pill.on{font-size:13px}
+.row3{padding:0 20px}
+.shot{width:40px;height:40px;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+body.vmode .shot i{width:28px;height:28px}
+body.recording .shot i{width:14px;height:14px;border-radius:4px}
+.thumb{width:34px;height:34px;border-width:1.5px}.thumb b{min-width:16px;height:16px;font-size:10px;right:-5px;top:-5px;padding:0 3px}
+.flip{width:34px;height:34px}.flip svg{width:18px;height:18px}
+.undo{width:36px;height:36px}.undo svg{width:19px;height:19px}
+.modes{padding:5px 4px 8px}
+.md{height:30px;padding:0 9px;font-size:13px}.md.on{font-size:13.5px}
+#zoomBox{padding:3px 10px;border-radius:18px}#zoomBox .zt{height:26px;font-size:12px;padding:0 8px}#zoomBox span{font-size:12px}
+#hint{bottom:150px;font-size:12px}
+#recT{font-size:12px;padding:3px 8px}
+#hud{font-size:12px}
+#toast{font-size:12.5px;padding:7px 12px;top:calc(110px + env(safe-area-inset-top))}
 </style>
 </head>
 <body>
