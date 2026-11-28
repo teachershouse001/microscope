@@ -190,7 +190,7 @@ body.recording .shot i{width:14px;height:14px;border-radius:4px}
   <button class="md" data-m="line">길이</button>
   <button class="md on" data-m="view">사진</button>
   <button class="md" data-m="video">동영상</button>
-  <button class="md" data-m="count">세기</button>
+  <button class="md" data-m="count">카운팅</button>
   <button class="md" data-m="bac">세균</button>
 </nav>
 </div>
@@ -317,7 +317,7 @@ function freeze(on){if(!S.stream&&on)return;if(on&&!S.frozen){still.width=S.W;st
 $('cFreeze').onclick=()=>freeze(!S.frozen);
 function updFill(){$('cFill').classList.toggle('on',!S.fill);$('cFill').ariaLabel=S.fill?'전체 보기':'화면 채우기';$('cFill').title=S.fill?'잘린 가장자리까지 영상 전체를 봐요':'화면을 꽉 채워 크게 봐요'}
 $('cFill').onclick=()=>{S.fill=!S.fill;ls.set('fill',S.fill);S.px=S.py=0;clampPan();updFill();toast(S.fill?'화면을 꽉 채웠어요 · 가장자리는 끌어서 볼 수 있어요':'영상 전체가 보이게 했어요')};updFill();
-async function goFS(on){try{if(on){await document.documentElement.requestFullscreen({navigationUI:'hide'});try{await screen.orientation.lock('portrait')}catch(e){}}else if(document.fullscreenElement)await document.exitFullscreen()}catch(e){toast('이 브라우저는 전체 화면을 지원하지 않아요')}}
+async function goFS(on){try{if(on){await document.documentElement.requestFullscreen({navigationUI:'hide'});try{await screen.orientation.lock('portrait')}catch(e){}toast('화면을 두 번 빠르게 누르면 전체 화면이 끝나요');}else if(document.fullscreenElement)await document.exitFullscreen()}catch(e){toast('이 브라우저는 전체 화면을 지원하지 않아요')}}
 $('fsBtn').onclick=()=>{S.wantFS=true;goFS(true)};$('cFsOut').onclick=()=>{S.wantFS=false;goFS(false)};
 $('cFsOut').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';$('cFsOut').className='ti';$('cFsOut').ariaLabel='전체 화면 끝내기';
 function reFS(){return document.documentElement.requestFullscreen({navigationUI:'hide'})}
@@ -356,9 +356,10 @@ function paint(c,T,sc,lw,fs,live){c.save();c.lineCap='round';c.font=`700 ${fs}px
 function loop(){requestAnimationFrame(loop);const d=devicePixelRatio||1;cx.setTransform(d,0,0,d,0,0);const v=view();cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);const s=src();
   if(s&&v){cx.imageSmoothingEnabled=S.z<3;if(S.briF!==1)cx.filter=`brightness(${S.briF})`;cx.drawImage(s,v.ox,v.oy,S.W*v.sc,S.H*v.sc);cx.filter='none';paint(cx,p=>[v.ox+p.x*v.sc,v.oy+p.y*v.sc],v.sc,3,14,true)}
   if(S.rec){const r=S.rec;if(S.briF!==1)r.x.filter=`brightness(${S.briF})`;r.x.drawImage(s||vid,0,0,r.c.width,r.c.height);r.x.filter='none';if($('marks').checked)paint(r.x,p=>[p.x*r.s,p.y*r.s],r.s,Math.max(2,r.c.width/400),Math.round(Math.max(14,r.c.width/60)),false);const t=(performance.now()-r.t0)/1000|0;$('recT').textContent='● '+z2(t/60|0)+':'+z2(t%60)}}
+function showHint(t){if(t===S.lastHint)return;S.lastHint=t;const h=$('hint');h.textContent=t;clearTimeout(S.hintT);if(t)S.hintT=setTimeout(()=>{h.textContent=''},3000)}
 function hud(){const k=getK(),L=S.lines,n=S.count.length,b=S.bac?S.bac.pts.reduce((a,q)=>a+(q.w||1),0):null,r=[];
-  if(L.length){const l=L[L.length-1];r.push(`길이 ${L.length}개 · 마지막 ${lenTxt(Math.hypot(l.b.x-l.a.x,l.b.y-l.a.y))}`)}if(n)r.push(`세기 ${n}개`);if(b!=null)r.push(`세균 ${b}개`);if(!k&&(L.length))r.push('보정 전이라 px로 보여요');
-  $('hud').innerHTML=r.map(x=>`<div>${x}</div>`).join('');$('hint').textContent=S.mode==='line'&&S.pend?'끝점을 누르세요':S.mode==='calib'&&S.pend?'눈금의 끝점을 누르세요':HINT[S.mode]||'';
+  if(L.length){const l=L[L.length-1];r.push(`길이 ${L.length}개 · 마지막 ${lenTxt(Math.hypot(l.b.x-l.a.x,l.b.y-l.a.y))}`)}if(n)r.push(`카운팅 ${n}개`);if(b!=null)r.push(`세균 ${b}개`);if(!k&&(L.length))r.push('보정 전이라 px로 보여요');
+  $('hud').innerHTML=r.map(x=>`<div>${x}</div>`).join('');showHint(S.mode==='line'&&S.pend?'끝점을 누르세요':S.mode==='calib'&&S.pend?'눈금의 끝점을 누르세요':HINT[S.mode]||'');
   if(S.bac){$('bcN').textContent=b+'개'}}
 
 /* ---------- 터치 ---------- */
@@ -369,7 +370,15 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P.set(e.
 cv.addEventListener('pointermove',e=>{const v=view();if(v&&S.pend)S.mouse=toImg(e.offsetX,e.offsetY,v);if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.offsetX,y:e.offsetY});if(!G)return;
   if(G.pinch&&P.size===2){const [a,b]=[...P.values()],d=Math.hypot(a.x-b.x,a.y-b.y);S.px=G.px0;S.py=G.py0;setZ(G.z0*d/G.d0,G.mx,G.my);S.px+=(a.x+b.x)/2-G.mx;S.py+=(a.y+b.y)/2-G.my;clampPan()}
   else if(!G.pinch){const dx=e.offsetX-G.x,dy=e.offsetY-G.y;if(Math.hypot(dx,dy)>8)G.moved=true;if(G.moved){S.px=G.px0+dx;S.py=G.py0+dy;clampPan()}}});
-const up=e=>{const g=G;P.delete(e.pointerId);if(P.size===0){if(g&&!g.pinch&&!g.moved)tap(e.offsetX,e.offsetY);G=null}else if(P.size===1&&g&&g.pinch){const [a]=[...P.values()];G={x:a.x,y:a.y,px0:S.px,py0:S.py,moved:true}}};
+let LT={t:0,x:0,y:0,h:0,c:0,b:0};
+function tapOrDouble(x,y){const now=performance.now();
+  if(document.fullscreenElement&&now-LT.t<350&&Math.hypot(x-LT.x,y-LT.y)<40){LT.t=0;
+    if(S.hist.length>LT.h)$('cUndo').onclick();else if(S.count.length<LT.c&&LT.p)S.count.push(LT.p);S.pend=null;S.mouse=null;
+    S.wantFS=false;goFS(false);toast('전체 화면을 끝냈어요');hud();return}
+  const v=view();LT={t:now,x,y,h:S.hist.length,c:S.count.length,p:null};
+  if(S.mode==='count'&&v){const p=toImg(x,y,v);let bi=-1,bd=1e9;S.count.forEach((q,j)=>{const d=Math.hypot(q.x-p.x,q.y-p.y)*v.sc;if(d<bd){bd=d;bi=j}});if(bi>=0&&bd<18)LT.p=S.count[bi]}
+  tap(x,y)}
+const up=e=>{const g=G;P.delete(e.pointerId);if(P.size===0){if(g&&!g.pinch&&!g.moved)tapOrDouble(e.offsetX,e.offsetY);G=null}else if(P.size===1&&g&&g.pinch){const [a]=[...P.values()];G={x:a.x,y:a.y,px0:S.px,py0:S.py,moved:true}}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{P.delete(e.pointerId);G=null});
 function tap(x,y){const v=view();if(!v)return;const p=toImg(x,y,v);if(p.x<0||p.y<0||p.x>S.W||p.y>S.H)return;
   if((S.mode==='view'||S.mode==='video')&&!S.frozen&&S.track){refocus(p.x/S.W,p.y/S.H,x,y);return}
@@ -379,7 +388,7 @@ function tap(x,y){const v=view();if(!v)return;const p=toImg(x,y,v);if(p.x<0||p.y
     if(bi>=0&&bd<Math.max(18,(arr[bi].r||0)*v.sc))arr.splice(bi,1);else{arr.push(S.mode==='count'?p:{x:p.x,y:p.y,r:6,w:1});S.hist.push(S.mode)}}
   hud()}
 $('cUndo').onclick=()=>{if(S.pend){S.pend=null;hud();return}const h=S.hist.pop();if(h==='line')S.lines.pop();else if(h==='count')S.count.pop();else if(h==='bac'&&S.bac)S.bac.pts.pop();else if(h==='bacrun')S.bac=null;else toast('되돌릴 것이 없어요');hud()};
-function setMode(m){if(S.rec&&m!=='video')S.rec.mr.stop();S.mode=m;S.pend=null;S.fixBac=false;document.body.classList.toggle('vmode',m==='video');document.body.classList.toggle('measure',['line','count','bac','calib'].indexOf(m)>=0);$('shotBtn').ariaLabel=m==='video'?'녹화':'사진 찍기';document.querySelectorAll('.md').forEach(b=>b.classList.toggle('on',b.dataset.m===m));if(m==='bac')openSheet('shBac');hud()}
+function setMode(m){S.lastHint=null;if(S.rec&&m!=='video')S.rec.mr.stop();S.mode=m;S.pend=null;S.fixBac=false;document.body.classList.toggle('vmode',m==='video');document.body.classList.toggle('measure',['line','count','bac','calib'].indexOf(m)>=0);$('shotBtn').ariaLabel=m==='video'?'녹화':'사진 찍기';document.querySelectorAll('.md').forEach(b=>b.classList.toggle('on',b.dataset.m===m));if(m==='bac')openSheet('shBac');hud()}
 document.querySelectorAll('.md').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
 
 /* ---------- 세균 세기 ---------- */
