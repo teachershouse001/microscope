@@ -356,10 +356,10 @@ function paint(c,T,sc,lw,fs,live){c.save();c.lineCap='round';c.font=`700 ${fs}px
 function loop(){requestAnimationFrame(loop);const d=devicePixelRatio||1;cx.setTransform(d,0,0,d,0,0);const v=view();cx.fillStyle='#000';cx.fillRect(0,0,cv.width,cv.height);const s=src();
   if(s&&v){cx.imageSmoothingEnabled=S.z<3;if(S.briF!==1)cx.filter=`brightness(${S.briF})`;cx.drawImage(s,v.ox,v.oy,S.W*v.sc,S.H*v.sc);cx.filter='none';paint(cx,p=>[v.ox+p.x*v.sc,v.oy+p.y*v.sc],v.sc,3,14,true)}
   if(S.rec){const r=S.rec;if(S.briF!==1)r.x.filter=`brightness(${S.briF})`;r.x.drawImage(s||vid,0,0,r.c.width,r.c.height);r.x.filter='none';if($('marks').checked)paint(r.x,p=>[p.x*r.s,p.y*r.s],r.s,Math.max(2,r.c.width/400),Math.round(Math.max(14,r.c.width/60)),false);const t=(performance.now()-r.t0)/1000|0;$('recT').textContent='● '+z2(t/60|0)+':'+z2(t%60)}}
-function showHint(t){if(t===S.lastHint)return;S.lastHint=t;const h=$('hint');h.textContent=t;clearTimeout(S.hintT);if(t)S.hintT=setTimeout(()=>{h.textContent=''},3000)}
+function showHint(t){if(t===S.lastHint)return;S.lastHint=t;if(!t)return;const seen=ls.get('hintSeen',{});if(seen[S.mode])return;seen[S.mode]=1;ls.set('hintSeen',seen);const h=$('hint');h.textContent=t;clearTimeout(S.hintT);S.hintT=setTimeout(()=>{h.textContent=''},1500)}
 function hud(){const k=getK(),L=S.lines,n=S.count.length,b=S.bac?S.bac.pts.reduce((a,q)=>a+(q.w||1),0):null,r=[];
   if(L.length){const l=L[L.length-1];r.push(`길이 ${L.length}개 · 마지막 ${lenTxt(Math.hypot(l.b.x-l.a.x,l.b.y-l.a.y))}`)}if(n)r.push(`카운팅 ${n}개`);if(b!=null)r.push(`세균 ${b}개`);if(!k&&(L.length))r.push('보정 전이라 px로 보여요');
-  $('hud').innerHTML=r.map(x=>`<div>${x}</div>`).join('');showHint(S.mode==='line'&&S.pend?'끝점을 누르세요':S.mode==='calib'&&S.pend?'눈금의 끝점을 누르세요':HINT[S.mode]||'');
+  $('hud').innerHTML='';showHint(HINT[S.mode]||'');
   if(S.bac){$('bcN').textContent=b+'개'}}
 
 /* ---------- 터치 ---------- */
@@ -388,7 +388,7 @@ function tap(x,y){const v=view();if(!v)return;const p=toImg(x,y,v);if(p.x<0||p.y
     if(bi>=0&&bd<Math.max(18,(arr[bi].r||0)*v.sc))arr.splice(bi,1);else{arr.push(S.mode==='count'?p:{x:p.x,y:p.y,r:6,w:1});S.hist.push(S.mode)}}
   hud()}
 $('cUndo').onclick=()=>{if(S.pend){S.pend=null;hud();return}const h=S.hist.pop();if(h==='line')S.lines.pop();else if(h==='count')S.count.pop();else if(h==='bac'&&S.bac)S.bac.pts.pop();else if(h==='bacrun')S.bac=null;else toast('되돌릴 것이 없어요');hud()};
-function setMode(m){S.lastHint=null;if(S.rec&&m!=='video')S.rec.mr.stop();S.mode=m;S.pend=null;S.fixBac=false;document.body.classList.toggle('vmode',m==='video');document.body.classList.toggle('measure',['line','count','bac','calib'].indexOf(m)>=0);$('shotBtn').ariaLabel=m==='video'?'녹화':'사진 찍기';document.querySelectorAll('.md').forEach(b=>b.classList.toggle('on',b.dataset.m===m));if(m==='bac')openSheet('shBac');hud()}
+function setMode(m){S.lastHint=null;clearTimeout(S.hintT);$('hint').textContent='';if(S.rec&&m!=='video')S.rec.mr.stop();S.mode=m;S.pend=null;S.fixBac=false;document.body.classList.toggle('vmode',m==='video');document.body.classList.toggle('measure',['line','count','bac','calib'].indexOf(m)>=0);$('shotBtn').ariaLabel=m==='video'?'녹화':'사진 찍기';document.querySelectorAll('.md').forEach(b=>b.classList.toggle('on',b.dataset.m===m));if(m==='bac')openSheet('shBac');hud()}
 document.querySelectorAll('.md').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
 
 /* ---------- 세균 세기 ---------- */
