@@ -318,9 +318,14 @@ $('cFreeze').onclick=()=>freeze(!S.frozen);
 function updFill(){$('cFill').classList.toggle('on',!S.fill);$('cFill').ariaLabel=S.fill?'전체 보기':'화면 채우기';$('cFill').title=S.fill?'잘린 가장자리까지 영상 전체를 봐요':'화면을 꽉 채워 크게 봐요'}
 $('cFill').onclick=()=>{S.fill=!S.fill;ls.set('fill',S.fill);S.px=S.py=0;clampPan();updFill();toast(S.fill?'화면을 꽉 채웠어요 · 가장자리는 끌어서 볼 수 있어요':'영상 전체가 보이게 했어요')};updFill();
 async function goFS(on){try{if(on){await document.documentElement.requestFullscreen({navigationUI:'hide'});try{await screen.orientation.lock('portrait')}catch(e){}}else if(document.fullscreenElement)await document.exitFullscreen()}catch(e){toast('이 브라우저는 전체 화면을 지원하지 않아요')}}
-$('fsBtn').onclick=()=>goFS(true);$('cFsOut').onclick=()=>goFS(false);
+$('fsBtn').onclick=()=>{S.wantFS=true;goFS(true)};$('cFsOut').onclick=()=>{S.wantFS=false;goFS(false)};
 $('cFsOut').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';$('cFsOut').className='ti';$('cFsOut').ariaLabel='전체 화면 끝내기';
-document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;document.body.classList.toggle('fs',on);$('cFsOut').hidden=!on;S.px=S.py=0});
+function reFS(){return document.documentElement.requestFullscreen({navigationUI:'hide'})}
+document.addEventListener('pointerdown',e=>{if(!S.needFS||document.fullscreenElement)return;S.needFS=false;S.eatClick=true;e.preventDefault();e.stopPropagation();reFS().then(()=>toast('전체 화면으로 돌아왔어요')).catch(()=>{})},true);
+document.addEventListener('click',e=>{if(S.eatClick){S.eatClick=false;e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;
+  if(!on&&S.wantFS&&S.saveT&&performance.now()-S.saveT<4000){S.saveT=0;reFS().catch(()=>{S.needFS=true;toast('저장했어요 · 화면을 한 번 누르면 전체 화면으로 돌아가요')})}
+  else if(!on)S.wantFS=S.wantFS&&false;document.body.classList.toggle('fs',on);$('cFsOut').hidden=!on;S.px=S.py=0});
 function src(){return S.frozen?still:(S.stream?vid:null)}
 
 /* ---------- 보정 ---------- */
@@ -398,7 +403,7 @@ $('bcType').onchange=()=>{if(S.bac)runBC()};
 
 /* ---------- 촬영 · 녹화 · 저장 ---------- */
 function stamp(){const d=new Date();return `${d.getFullYear()}${z2(d.getMonth()+1)}${z2(d.getDate())}_${z2(d.getHours())}${z2(d.getMinutes())}${z2(d.getSeconds())}`}
-function dl(blob,name,kind){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);
+function dl(blob,name,kind){if(document.fullscreenElement)S.saveT=performance.now();const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);
   toast(`${kind==='video'?'동영상을':'사진을'} 휴대폰에 저장했어요 · 갤러리 > Download 앨범`)}
 async function share(it){const f=new File([it.blob],it.name,{type:it.blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:it.name})}catch(e){}}else toast('이 휴대폰은 파일 공유를 지원하지 않아요. 저장을 눌러 주세요')}
 function addShot(it){S.shots.unshift(it);$('galBtn').style.backgroundImage=`url(${it.thumb})`;$('galN').textContent=S.shots.length;if($('autoSave').checked)dl(it.blob,it.name,it.kind);else toast(it.kind==='video'?'동영상을 사진함에 넣었어요':'사진을 사진함에 넣었어요');renderGal()}
