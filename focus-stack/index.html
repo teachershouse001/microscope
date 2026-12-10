@@ -591,7 +591,7 @@ function holdBtn(id,k){const b=$(id);let t1=null,t2=null;
   b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();stepBy(k)}});
 }
 holdBtn('fdM',-1);holdBtn('fdP',1);holdBtn('ofdM',-1);holdBtn('ofdP',1);
-$('af').addEventListener('click',async()=>{try{const m=caps.focusMode||[];await track.applyConstraints({advanced:[{focusMode:m.includes('continuous')?'continuous':'single-shot'}]});cmsg('자동 초점으로 돌렸습니다. 슬라이더를 움직이면 다시 수동이 됩니다.');setTimeout(badge,800)}catch(e){cmsg('자동 초점 전환 실패: '+e.message)}});
+$('af').addEventListener('click',async()=>{if(!track)return;const seq=++tapSeq;try{const m=caps.focusMode||[];await track.applyConstraints({advanced:[{focusMode:m.includes('single-shot')?'single-shot':'continuous'}]});const v=await afFollow(seq);cmsg(v!=null?'자동 초점 위치로 MF 다이얼을 옮겼습니다. 눈금으로 이어서 조절하세요.':'자동 초점은 맞췄지만 위치 값을 읽지 못했습니다.')}catch(e){cmsg('자동 초점 실패: '+e.message)}});
 $('zm').addEventListener('input',()=>{zCur=+$('zm').value;$('zmO').textContent=(+$('zm').value).toFixed(1)+'×';track&&track.applyConstraints({advanced:[{zoom:+$('zm').value}]}).catch(()=>{})});
 $('torch').addEventListener('change',()=>{track&&track.applyConstraints({advanced:[{torch:$('torch').checked}]}).catch(e=>cmsg('조명 실패: '+e.message))});
 $('set0').addEventListener('click',()=>{$('sw0').value=$('fd').value;syncOv()});$('set1').addEventListener('click',()=>{$('sw1').value=$('fd').value;syncOv()});
@@ -757,15 +757,38 @@ vid.addEventListener('click',async e=>{
   if(!mode){ringAt(e.clientX,e.clientY,'bad');$('badge').textContent='이 카메라는 자동 초점을 지원하지 않습니다';return}
   try{await track.applyConstraints({advanced:[{focusMode:mode,pointsOfInterest:[{x,y}]}]})}
   catch(err){try{await track.applyConstraints({advanced:[{focusMode:mode}]})}catch(e2){ringAt(e.clientX,e.clientY,'bad');return}}
-  // 초점이 자리 잡을 때까지 값 읽어 막대에 반영
-  let last=null,same=0;
-  for(let i=0;i<10&&seq===tapSeq;i++){
-    await sleep(200);const v=track&&track.getSettings().focusDistance;
-    if(v!=null){for(const id of ['fd','ofd']){const r=$(id);if(v<+r.min)r.min=v;if(v>+r.max)r.max=v}$('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v);badge();
-      if(last!=null&&Math.abs(v-last)<1e-6){if(++same>=2)break}else same=0;last=v}
-  }
-  if(seq===tapSeq){ringAt(e.clientX,e.clientY,'ok');if(last!=null)$('badge').textContent+=' · AF 완료'}
+  const v=await afFollow(seq);
+  if(seq===tapSeq)ringAt(e.clientX,e.clientY,v!=null?'ok':'');
 });
+
+/* 자동 초점이 잡은 위치를 읽어 MF 다이얼을 그쪽으로 부드럽게 옮긴 뒤, 그 자리에서 수동 초점으로 고정 */
+let icap=null;
+async function readFocus(){
+  if(!track)return null;
+  try{if(window.ImageCapture){if(!icap||icap.track!==track)icap=new ImageCapture(track);await icap.getPhotoSettings()}}catch(e){}
+  const v=track.getSettings().focusDistance;return v!=null&&isFinite(v)?+v:null;
+}
+let afAnim=0;
+function glideTo(v){
+  for(const id of ['fd','ofd']){const r=$(id);if(v<+r.min)r.min=v;if(v>+r.max)r.max=v}
+  cancelAnimationFrame(afAnim);let cur=+$('fd').value;
+  const step=()=>{cur+=(v-cur)*.3;if(Math.abs(v-cur)<1e-7)cur=v;showF(cur);if(cur!==v)afAnim=requestAnimationFrame(step)};afAnim=requestAnimationFrame(step);
+}
+async function afFollow(seq){
+  const t0=performance.now();let last=null,same=0;
+  $('badge').textContent='자동 초점 맞추는 중…';
+  while(performance.now()-t0<2600&&seq===tapSeq&&track){
+    await sleep(150);const v=await readFocus();if(v==null)continue;
+    glideTo(v);
+    if(last!=null&&Math.abs(v-last)<1e-7){if(++same>=3&&performance.now()-t0>600)break}else same=0;last=v;
+  }
+  if(seq!==tapSeq||!track)return last;
+  if(last==null){$('badge').textContent='이 휴대폰은 자동 초점 위치를 알려 주지 않습니다';return null}
+  // 다이얼이 도착하면 그 위치에서 수동(MF)으로 고정 → 이어서 눈금으로 미세 조절
+  await sleep(120);await setFocus(last);syncOv&&syncOv();
+  $('badge').textContent=`AF 완료 → MF ${fmtMM(last)}`;
+  return last;
+}
 
 /* ---------- MF 다이얼 (삼성 프로 모드 방식) ---------- */
 const dial=$('dial'),dc=$('dialC'),PXU=2400;// 전체 범위(0.00~1.00)를 2400px 눈금자로
