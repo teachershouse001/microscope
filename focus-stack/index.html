@@ -106,6 +106,9 @@ body.lock{overflow:hidden}
 .done p{margin:0 0 12px;font-size:16px}
 .done .ovr button{min-height:48px}
 .ovr2{margin-top:0}
+.pos{align-self:stretch;font-size:13px;line-height:1.45;background:rgba(0,0,0,.5);border-radius:10px;padding:6px 10px;font-variant-numeric:tabular-nums;text-shadow:none}
+.pos b{color:#ffd54a;font-weight:700}.pos em{font-style:normal;color:#8fe3b0}
+#askBtns button{width:100%}
 .inv{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .inv[aria-pressed=true]{background:rgba(224,17,95,.6)}
 #ofdL,#ofdR{font-size:12px;opacity:.85}
@@ -136,20 +139,21 @@ input[type=range].rev{direction:rtl}
 <div class="ring hide" id="ring"></div>
 <div class="zlab hide" id="zlab"></div>
 <div class="ov hide" id="ov">
+<div class="pos" id="pos"></div>
 <div class="tip" id="tip">화면을 누르면 그 자리에 자동 초점 · 두 손가락으로 확대</div>
 <div class="fl"><span id="ofdL">위</span><input type="range" id="ofd" aria-label="초점"><span id="ofdR">아래</span><output id="ofdO">–</output><button id="oinv" class="inv" aria-label="초점 방향 뒤집기">⇅ 방향</button></div>
 <div class="ovr">
 <button id="ofdM" aria-label="초점 위로 한 칸">▲ 위로<small>길게: 계속</small></button><button id="ofdP" aria-label="초점 아래로 한 칸">▼ 아래로<small>길게: 계속</small></button>
-<button id="oset0">시작<small id="o0">–</small></button><button id="oset1">끝<small id="o1">–</small></button>
+<button id="oset0">① 시작<small id="o0">–</small></button><button id="oset1">② 끝<small id="o1">–</small></button>
 </div>
 <div class="ovr ovr2">
-<button id="oaf">자동<small>초점</small></button><button id="ocnt">장 수<small id="oN">15장</small></button>
+<button id="oaf">자동<small>초점</small></button><button id="ocnt">간격<small id="oN">1 µm</small></button>
 <button id="osnap">1장<small id="oCnt">0장 모음</small></button><button id="osweep" class="go">연속<small>촬영</small></button>
 </div></div>
 <button class="xbtn" id="xfull" aria-label="전체 화면 닫기">✕</button>
 <button class="swbtn hide" id="camSw">카메라 바꾸기</button>
 <div class="pick hide" id="pick"><h3>사용할 카메라를 고르세요</h3><div class="plist" id="plist"></div><p class="pinfo" id="pinfo">눌러 보면 화면이 바뀌고 초점 정보가 나옵니다.</p><button class="go" id="pickOk">이 카메라로 촬영</button></div>
-<div class="done hide" id="ask"><p id="askTxt"></p><div class="ovr"><button id="askNew" class="go">지우고 새로</button><button id="askAdd">이어 찍기</button></div></div>
+<div class="done hide" id="ask"><p id="askTxt"></p><div class="ovr" id="askBtns" style="flex-direction:column"></div></div>
 <div class="done hide" id="done"><p id="doneTxt"></p><div class="ovr"><button id="doneGo" class="go">합치기</button><button id="doneMore">계속 찍기</button></div></div>
 </div>
 <div class="row">
@@ -173,7 +177,8 @@ input[type=range].rev{direction:rtl}
 <div class="sweep" style="grid-column:1/-1">
 <label>시작 초점<input type="number" id="sw0" step="any"></label>
 <label>끝 초점<input type="number" id="sw1" step="any"></label>
-<label>장 수<input type="number" id="swN" min="3" max="60" value="15"></label>
+<label>사진 간격 (µm)<input type="number" id="swUm" min="0.1" step="0.1" value="1"></label>
+<label>장 수 (자동 계산)<input type="number" id="swN" value="15" readonly></label>
 <label>한 장마다 기다림(ms)<input type="number" id="swW" min="100" max="3000" step="50" value="500"></label>
 </div>
 <div class="row" style="grid-column:1/-1;margin-top:6px"><button class="btn" id="set0" disabled>지금 위치 → 시작</button><button class="btn" id="set1" disabled>지금 위치 → 끝</button><button class="btn main" id="sweep" disabled>연속 촬영 시작</button></div>
@@ -512,7 +517,7 @@ async function camStart(devId){
   if(manualOK){
     fd.min=fc.min;fd.max=fc.max;fd.step=fc.step||((fc.max-fc.min)/200);
     const v=st.focusDistance!=null?st.focusDistance:fc.min;fd.value=v;$('fdO').textContent=fmt(+fd.value);
-    $('fdInfo').textContent=`이 휴대폰의 초점 범위: ${fmt(fc.min)} ~ ${fmt(fc.max)}, 한 칸: ${fmt(+fd.step)} (총 약 ${Math.round((fc.max-fc.min)/fd.step)}칸). ▲위로는 물체 꼭대기 쪽, ▼아래로는 물체 아래쪽(더 깊은 곳)으로 초점이 갑니다. 반대로 움직이면 ‘⇅ 방향’을 누르세요.`;
+    $('fdInfo').textContent=`이 휴대폰의 초점 범위: ${fmt(fc.min)} ~ ${fmt(fc.max)}, 한 칸: ${fmt(+fd.step)} (총 약 ${Math.round((fc.max-fc.min)/fd.step)}칸). 값은 브라우저가 알려 주는 초점 거리(m)이며 화면에는 mm로 표시합니다. ▲위로는 물체 꼭대기 쪽, ▼아래로는 물체 아래쪽(더 깊은 곳)으로 초점이 갑니다. 반대로 움직이면 ‘⇅ 방향’을 누르세요.`;
     $('sw0').value=+(+fc.min).toFixed(4);$('sw1').value=+Math.min(fc.max,fc.min+(fc.max-fc.min)*.3).toFixed(4);
     const o=$('ofd');o.min=fd.min;o.max=fd.max;o.step=fd.step;o.value=fd.value;$('ofdO').textContent=fmt(+fd.value);
     syncOv();
@@ -571,38 +576,71 @@ $('af').addEventListener('click',async()=>{try{const m=caps.focusMode||[];await 
 $('zm').addEventListener('input',()=>{zCur=+$('zm').value;$('zmO').textContent=(+$('zm').value).toFixed(1)+'×';track&&track.applyConstraints({advanced:[{zoom:+$('zm').value}]}).catch(()=>{})});
 $('torch').addEventListener('change',()=>{track&&track.applyConstraints({advanced:[{torch:$('torch').checked}]}).catch(e=>cmsg('조명 실패: '+e.message))});
 $('set0').addEventListener('click',()=>{$('sw0').value=$('fd').value;syncOv()});$('set1').addEventListener('click',()=>{$('sw1').value=$('fd').value;syncOv()});
+/* ---------- 연속 촬영 (µm 간격) ---------- */
+const fmtMM=v=>v==null||isNaN(v)?'–':(v<10?(v*1000).toFixed(3)+' mm':v.toFixed(3)+' m');
+const fmtUm=x=>x>=1000?(x/1000).toFixed(x>=10000?1:2)+' mm':x.toFixed(x<10?1:0)+' µm';
+function maxFrames(){const vw=vid.videoWidth||1920,vh=vid.videoHeight||1440,sc=Math.min(1,+$('size').value/Math.max(vw,vh));return Math.max(10,Math.min(400,Math.floor(600e6/(vw*sc*vh*sc*4*2))))}
+function ask(text,btns){$('askTxt').textContent=text;const box=$('askBtns');box.textContent='';
+  btns.forEach(o=>{const b=document.createElement('button');b.textContent=o.label;if(o.go)b.className='go';b.addEventListener('click',()=>{$('ask').classList.add('hide');o.fn&&o.fn()});box.append(b)});
+  $('done').classList.add('hide');$('ask').classList.remove('hide');if(!vbox.classList.contains('full'))cmsg(text)}
 $('sweep').addEventListener('click',()=>{
   if(busy){busy=false;return}
-  if(frames.length){$('askTxt').textContent=`이미 ${frames.length}장이 있습니다.`;$('ask').classList.remove('hide');$('done').classList.add('hide');return}
-  runSweep();
+  if(frames.length)ask(`이미 ${frames.length}장이 있습니다.`,[{label:'지우고 새로 찍기',go:true,fn:()=>{frames=[];showThumbs();planSweep()}},{label:'이어서 찍기',fn:planSweep},{label:'취소'}]);
+  else planSweep();
 });
-$('askNew').addEventListener('click',()=>{$('ask').classList.add('hide');frames=[];showThumbs();runSweep()});
-$('askAdd').addEventListener('click',()=>{$('ask').classList.add('hide');runSweep()});
-async function runSweep(){
-  const a=+$('sw0').value,b=+$('sw1').value,N=Math.max(3,Math.min(60,+$('swN').value|0)),wait=Math.max(100,+$('swW').value||500);
-  if(isNaN(a)||isNaN(b)||a===b){cmsg('시작과 끝 초점을 서로 다르게 정해 주세요.');return}
-  const stepAbs=Math.abs(b-a)/(N-1),minStep=+$('fd').step||0;
-  if(minStep&&stepAbs<minStep*.999)cmsg(`주의: 사진 사이 간격(${fmt(stepAbs)})이 휴대폰의 한 칸(${fmt(minStep)})보다 작아 같은 초점이 반복될 수 있습니다.`);
-  $('done').classList.add('hide');busy=true;$('sweep').textContent='멈추기';$('snapBtn').disabled=true;
+function planSweep(){
+  const a=+$('sw0').value,b=+$('sw1').value,um=+$('swUm').value||1;
+  if(isNaN(a)||isNaN(b)||a===b){ask('① 시작과 ② 끝 위치를 서로 다르게 정해 주세요.',[{label:'확인',go:true}]);return}
+  const depth=Math.abs(b-a)*1e6,dev=(+$('fd').step||0)*1e6;
+  if(dev&&um<dev*.999){const n=Math.floor(depth/dev+1e-9)+1;
+    ask(`이 휴대폰이 초점을 옮길 수 있는 가장 작은 간격은 약 ${fmtUm(dev)}입니다. ${fmtUm(um)} 간격으로는 같은 사진이 반복돼요.`,[{label:`${fmtUm(dev)} 간격으로 찍기 (${n}장)`,go:true,fn:()=>checkN(dev)},{label:'취소'}]);return}
+  checkN(um);
+}
+function checkN(u){
+  const a=+$('sw0').value,b=+$('sw1').value,depth=Math.abs(b-a)*1e6,N=Math.floor(depth/u+1e-9)+1,M=maxFrames();
+  if(N>M){let u2=depth/(M-1),dev=(+$('fd').step||0)*1e6;if(dev)u2=Math.ceil(u2/dev)*dev;else u2=Math.ceil(u2*10)/10;const n2=Math.floor(depth/u2+1e-9)+1;
+    ask(`${fmtUm(u)} 간격이면 ${N}장이 필요합니다. 지금 작업 크기(${$('size').value}px)로는 한 번에 ${M}장까지 처리할 수 있어요. 더 많이 찍으려면 설정에서 작업 크기를 800px로 낮추세요.`,[{label:`${fmtUm(u2)} 간격으로 ${n2}장 찍기`,go:true,fn:()=>runSweep(u2,n2)},{label:'취소'}]);return}
+  if(N<2){ask('시작과 끝이 간격보다 가깝습니다. 간격을 줄이거나 끝 위치를 다시 정하세요.',[{label:'확인',go:true}]);return}
+  runSweep(u,N);
+}
+async function runSweep(u,N){
+  const a=+$('sw0').value,b=+$('sw1').value,dir=b>a?1:-1,wait=Math.max(100,+$('swW').value||500);
+  $('done').classList.add('hide');$('ask').classList.add('hide');busy=true;$('sweep').textContent='멈추기';$('snapBtn').disabled=true;
   $('near').checked=a<b;// 가까운 초점부터 찍으면 첫 사진이 꼭대기
+  let first=null,lastV=null,taken=0;
   try{
     for(let k=0;k<N&&busy;k++){
-      await setFocus(a+(b-a)*k/(N-1));await sleep(wait);
+      const v=a+dir*k*u*1e-6;await setFocus(v);await sleep(wait);
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-      grab(camName());msg(`연속 촬영 중… ${k+1}/${N}`);$('badge').textContent=`촬영 ${k+1}/${N}`;prog((k+1)/N);
-      if(k%3===2||k===N-1)showThumbs();
+      const real=track.getSettings().focusDistance;const rv=real!=null?real:v;if(first==null)first=rv;lastV=rv;
+      grab(camName());taken++;msg(`연속 촬영 중… ${k+1}/${N}`);$('badge').textContent=`촬영 ${k+1}/${N} · ${fmtMM(rv)}`;prog((k+1)/N);
+      if(k%5===4||k===N-1)showThumbs();
     }
   }catch(e){cmsg('연속 촬영 중 오류: '+e.message)}
   busy=false;prog(null);showThumbs();$('sweep').textContent='연속 촬영 시작';$('snapBtn').disabled=!track;
-  msg(`${frames.length}장을 찍었습니다. ‘합치기’를 누르세요.`);
-  if(vbox.classList.contains('full')){$('doneTxt').textContent=`${frames.length}장을 찍었습니다.`;$('done').classList.remove('hide')}
+  // 실제로 움직인 간격을 깊이 지도 눈금에 넣기
+  let real=u;if(taken>1&&first!=null){real=Math.abs(lastV-first)*1e6/(taken-1);if(!(real>0))real=u}
+  $('um').value=+real.toFixed(2);
+  const txt=`${taken}장 촬영 · 간격 ${fmtUm(real)} · 깊이 ${fmtUm(real*(taken-1))}`;
+  msg(txt+'. ‘합치기’를 누르세요.');
+  if(vbox.classList.contains('full')){$('doneTxt').textContent=txt;$('done').classList.remove('hide')}
 }
 $('native').addEventListener('change',()=>{const f=[...$('native').files];$('native').value='';if(f.length)loadFiles(f,true)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&busy)busy=false});
 
 /* ---------- 카메라 화면 위 조작판 ---------- */
-function syncOv(){$('o0').textContent=fmt(+$('sw0').value);$('o1').textContent=fmt(+$('sw1').value);$('oN').textContent=(+$('swN').value||15)+'장'}
-['sw0','sw1','swN'].forEach(id=>$(id).addEventListener('input',syncOv));
+function syncOv(){
+  const a=+$('sw0').value,b=+$('sw1').value,um=+$('swUm').value||1,ok=$('sw0').value!==''&&$('sw1').value!=='';
+  $('o0').textContent=fmtMM(a);$('o1').textContent=fmtMM(b);$('oN').textContent=fmtUm(um);
+  if(!ok){$('pos').textContent='';return}
+  const depth=Math.abs(b-a)*1e6,N=Math.floor(depth/um+1e-9)+1,dev=(+$('fd').step||0)*1e6;$('swN').value=N;
+  const p=$('pos');p.textContent='';
+  const add=(t,cls)=>{const e=document.createElement(cls?cls:'span');e.textContent=t;p.append(e)};
+  add('① 시작 ');add(fmtMM(a),'b');add('  ② 끝 ');add(fmtMM(b),'b');add('\n');
+  add('깊이 ');add(fmtUm(depth),'em');add(` · ${fmtUm(um)} 간격 → ${N}장`);if(dev)add(` · 휴대폰 한 칸 ≈ ${fmtUm(dev)}`);
+  p.style.whiteSpace='pre-line';
+}
+['sw0','sw1','swUm','size'].forEach(id=>$(id).addEventListener('input',syncOv));
 let ofdT=null;
 $('ofd').addEventListener('input',()=>{const v=+$('ofd').value;$('ofdO').textContent=fmt(v);$('fd').value=v;$('fdO').textContent=fmt(v);clearTimeout(ofdT);ofdT=setTimeout(()=>setFocus(v).catch(e=>cmsg('초점 변경 실패: '+e.message)),60)});
 
@@ -627,8 +665,8 @@ function exitFull(){
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&vbox.classList.contains('full')){vbox.classList.remove('full');document.body.classList.remove('lock');$('done').classList.add('hide')}});
 $('xfull').addEventListener('click',exitFull);
 $('oaf').addEventListener('click',()=>$('af').click());
-const counts=[5,10,15,20,30,40];
-$('ocnt').addEventListener('click',()=>{const c=+$('swN').value||15,i=counts.findIndex(v=>v>c);$('swN').value=counts[i<0?0:i];syncOv()});
+const steps=[1,2,5,10,20,50,100,200,500];
+$('ocnt').addEventListener('click',()=>{const c=+$('swUm').value||1,i=steps.findIndex(v=>v>c+1e-9);$('swUm').value=steps[i<0?0:i];syncOv()});
 function updCnt(){$('oCnt').textContent=frames.length+'장 모음'}
 new MutationObserver(updCnt).observe($('thumbs'),{childList:true});
 $('doneGo').addEventListener('click',()=>{exitFull();$('run').click()});
