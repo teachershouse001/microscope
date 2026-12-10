@@ -536,10 +536,19 @@ async function camStart(devId){
   badge();return true;
 }
 function badge(){if(!track)return;const st=track.getSettings();$('badge').textContent=`${vid.videoWidth||st.width}×${vid.videoHeight||st.height}`+(st.focusDistance!=null?` · 초점 ${fmt(st.focusDistance)}`:'')}
-async function setFocus(v){
-  if(!track)return;const fd=$('fd');v=Math.max(+fd.min,Math.min(+fd.max,v));
-  await track.applyConstraints({advanced:[{focusMode:'manual',focusDistance:v}]});
-  $('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v);badge();
+// 초점 명령: 화면 표시는 즉시 바꾸고, 카메라에는 '가장 최근 값'만 쉬지 않고 이어서 보냄(밀린 명령은 건너뜀)
+let fWant=null,fRun=null;
+function showF(v){$('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v)}
+function setFocus(v){
+  if(!track)return Promise.resolve();const fd=$('fd');v=Math.max(+fd.min,Math.min(+fd.max,v));
+  showF(v);fWant=v;
+  if(!fRun)fRun=(async()=>{
+    while(fWant!=null&&track){const x=fWant;fWant=null;
+      try{await track.applyConstraints({advanced:[{focusMode:'manual',focusDistance:x}]})}catch(e){cmsg('초점 변경 실패: '+e.message)}
+      badge()}
+    fRun=null;
+  })();
+  return fRun;
 }
 function camStop(){$('ov').classList.add('hide');$('pick').classList.add('hide');$('camSw').classList.add('hide');$('goFull').disabled=true;if(stream)stream.getTracks().forEach(t=>t.stop());stream=track=null;vid.srcObject=null;camUI(false);
   ['fd','fdM','fdP','finv','af','set0','set1','sweep','zm','torch'].forEach(id=>$(id).disabled=true);cmsg('카메라를 껐습니다.')}
@@ -556,17 +565,17 @@ $('camOff').addEventListener('click',()=>{exitFull();camStop()});
 $('goFull').addEventListener('click',enterFull);
 $('snapBtn').addEventListener('click',()=>{if(grab(camName())){showThumbs();msg(`${frames.length}장 모였습니다.`+(frames.length<3?' 3장 이상 필요합니다.':''))}});
 let fdT=null;
-$('fd').addEventListener('input',()=>{$('fdO').textContent=fmt(+$('fd').value);clearTimeout(fdT);fdT=setTimeout(()=>setFocus(+$('fd').value).catch(e=>cmsg('초점 변경 실패: '+e.message)),60)});
+$('fd').addEventListener('input',()=>setFocus(+$('fd').value));
 // 아래로(+1) = 물체 쪽으로 더 깊이 = 초점 거리 값 증가. '방향 뒤집기'면 반대.
 let inv=false;try{inv=localStorage.getItem('fs_inv')==='1'}catch(e){}
-const stepBy=k=>{const f=$('fd');return setFocus(+f.value+(inv?-k:k)*(+f.step)).catch(e=>cmsg('초점 변경 실패: '+e.message))};
+const stepBy=k=>{const f=$('fd');return setFocus(+f.value+(inv?-k:k)*(+f.step))};
 function applyInv(){['fd','ofd'].forEach(id=>$(id).classList.toggle('rev',inv));$('oinv').setAttribute('aria-pressed',inv);$('finv').setAttribute('aria-pressed',inv);$('finv').textContent=inv?'⇅ 방향: 뒤집힘':'⇅ 방향 뒤집기'}
 function toggleInv(){inv=!inv;try{localStorage.setItem('fs_inv',inv?'1':'0')}catch(e){}applyInv();$('badge').textContent=inv?'초점 방향을 뒤집었습니다':'초점 방향: 기본'}
 $('oinv').addEventListener('click',toggleInv);$('finv').addEventListener('click',toggleInv);applyInv();
 // 누르고 있으면 계속 움직이기
 function holdBtn(id,k){const b=$(id);let t1=null,t2=null;
   const stop=()=>{clearTimeout(t1);clearInterval(t2);t1=t2=null};
-  b.addEventListener('pointerdown',e=>{if(b.disabled)return;e.preventDefault();stepBy(k);stop();t1=setTimeout(()=>{t2=setInterval(()=>stepBy(k),90)},380)});
+  b.addEventListener('pointerdown',e=>{if(b.disabled)return;e.preventDefault();stepBy(k);stop();t1=setTimeout(()=>{t2=setInterval(()=>stepBy(k),60)},300)});
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
   b.addEventListener('contextmenu',e=>e.preventDefault());
   b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();stepBy(k)}});
@@ -642,7 +651,7 @@ function syncOv(){
 }
 ['sw0','sw1','swUm','size'].forEach(id=>$(id).addEventListener('input',syncOv));
 let ofdT=null;
-$('ofd').addEventListener('input',()=>{const v=+$('ofd').value;$('ofdO').textContent=fmt(v);$('fd').value=v;$('fdO').textContent=fmt(v);clearTimeout(ofdT);ofdT=setTimeout(()=>setFocus(v).catch(e=>cmsg('초점 변경 실패: '+e.message)),60)});
+$('ofd').addEventListener('input',()=>setFocus(+$('ofd').value));
 
 $('oset0').addEventListener('click',()=>{$('sw0').value=$('fd').value;syncOv();flash('oset0')});
 $('oset1').addEventListener('click',()=>{$('sw1').value=$('fd').value;syncOv();flash('oset1')});
