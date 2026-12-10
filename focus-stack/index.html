@@ -106,6 +106,16 @@ body.lock{overflow:hidden}
 .done p{margin:0 0 12px;font-size:16px}
 .done .ovr button{min-height:48px}
 .ovr2{margin-top:0}
+.swbtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(max(10px,env(safe-area-inset-right)) + 58px);height:48px;padding:0 14px;border-radius:24px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:14px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.vbox:not(.full) .swbtn{top:8px;right:8px;height:38px}
+.pick{position:absolute;left:0;right:0;bottom:0;padding:14px max(12px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(0,0,0,.8) 18%);color:#fff;z-index:2}
+.pick h3{margin:0 0 8px;font-size:17px;text-shadow:0 1px 2px #000}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.plist button{min-height:56px;border-radius:12px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:14px;line-height:1.15;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:4px}
+.plist button small{display:block;font-size:11px;opacity:.75;word-break:break-all}
+.plist button[aria-pressed=true]{background:rgba(224,17,95,.65);border-color:#ff8ab4;font-weight:700}
+.pinfo{margin:10px 0;font-size:13px;line-height:1.45;min-height:2.9em;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums}
+.pick .go{width:100%;min-height:52px;border-radius:12px;border:0;background:#e0115f;color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
 .hide{display:none!important}
 </style>
 <section class="card cam">
@@ -124,6 +134,8 @@ body.lock{overflow:hidden}
 <button id="osnap">1장<small id="oCnt">0장 모음</small></button><button id="osweep" class="go">연속<small>촬영</small></button>
 </div></div>
 <button class="xbtn" id="xfull" aria-label="전체 화면 닫기">✕</button>
+<button class="swbtn hide" id="camSw">카메라 바꾸기</button>
+<div class="pick hide" id="pick"><h3>사용할 카메라를 고르세요</h3><div class="plist" id="plist"></div><p class="pinfo" id="pinfo">눌러 보면 화면이 바뀌고 초점 정보가 나옵니다.</p><button class="go" id="pickOk">이 카메라로 촬영</button></div>
 <div class="done hide" id="ask"><p id="askTxt"></p><div class="ovr"><button id="askNew" class="go">지우고 새로</button><button id="askAdd">이어 찍기</button></div></div>
 <div class="done hide" id="done"><p id="doneTxt"></p><div class="ovr"><button id="doneGo" class="go">합치기</button><button id="doneMore">계속 찍기</button></div></div>
 </div>
@@ -469,11 +481,14 @@ const cmsg=t=>{$('camMsg').textContent=t};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=v=>{if(v==null||isNaN(v))return'–';const a=Math.abs(v);return a>=100?v.toFixed(0):a>=1?v.toFixed(3):v.toFixed(4)};
 function camUI(on){['snapBtn','camOff'].forEach(id=>$(id).disabled=!on);$('camOn').disabled=on;$('ph').classList.toggle('hide',on);$('badge').classList.toggle('hide',!on)}
-async function camStart(){
+async function camStart(devId){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){cmsg('이 방식으로 연 파일에서는 카메라를 쓸 수 없습니다. 크롬에서 파일을 열거나 ‘기본 카메라 앱으로 한 장 찍기’를 쓰세요.');return false}
   const W=+$('camRes').value;
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:W},height:{ideal:Math.round(W*3/4)}}});
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+    const base={width:{ideal:W},height:{ideal:Math.round(W*3/4)}};
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:devId?{...base,deviceId:{exact:devId}}:{...base,facingMode:{ideal:'environment'}}})}
+    catch(e){if(!devId)throw e;stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{...base,facingMode:{ideal:'environment'}}})}
   }catch(e){cmsg('카메라를 켜지 못했습니다('+e.name+'). 카메라 권한을 허용했는지 확인하고, 안 되면 ‘기본 카메라 앱으로 한 장 찍기’를 쓰세요.');return false}
   track=stream.getVideoTracks()[0];vid.srcObject=stream;await vid.play().catch(()=>{});
   caps=track.getCapabilities?track.getCapabilities():{};camUI(true);
@@ -507,7 +522,7 @@ async function setFocus(v){
   await track.applyConstraints({advanced:[{focusMode:'manual',focusDistance:v}]});
   $('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v);badge();
 }
-function camStop(){$('ov').classList.add('hide');$('goFull').disabled=true;if(stream)stream.getTracks().forEach(t=>t.stop());stream=track=null;vid.srcObject=null;camUI(false);
+function camStop(){$('ov').classList.add('hide');$('pick').classList.add('hide');$('camSw').classList.add('hide');$('goFull').disabled=true;if(stream)stream.getTracks().forEach(t=>t.stop());stream=track=null;vid.srcObject=null;camUI(false);
   ['fd','fdM','fdP','af','set0','set1','sweep','zm','torch'].forEach(id=>$(id).disabled=true);cmsg('카메라를 껐습니다.')}
 function grab(name){
   const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return false;
@@ -516,7 +531,8 @@ function grab(name){
   frames.push({name,img:x.getImageData(0,0,W,H)});return true;
 }
 const camName=()=>'촬영_'+String(frames.length+1).padStart(2,'0')+(track&&track.getSettings().focusDistance!=null?'_f'+fmt(track.getSettings().focusDistance):'');
-$('camOn').addEventListener('click',async()=>{enterFull();const ok=await camStart();if(!ok)exitFull()});
+$('camOn').addEventListener('click',async()=>{enterFull();let saved=null;try{saved=localStorage.getItem('fs_cam')}catch(e){}
+  const ok=await camStart(saved);if(!ok){exitFull();return}await openPicker()});
 $('camOff').addEventListener('click',()=>{exitFull();camStop()});
 $('goFull').addEventListener('click',enterFull);
 $('snapBtn').addEventListener('click',()=>{if(grab(camName())){showThumbs();msg(`${frames.length}장 모였습니다.`+(frames.length<3?' 3장 이상 필요합니다.':''))}});
@@ -590,6 +606,40 @@ function updCnt(){$('oCnt').textContent=frames.length+'장 모음'}
 new MutationObserver(updCnt).observe($('thumbs'),{childList:true});
 $('doneGo').addEventListener('click',()=>{exitFull();$('run').click()});
 $('doneMore').addEventListener('click',()=>$('done').classList.add('hide'));
+
+/* ---------- 카메라 고르기 ---------- */
+let cams=[];
+function camLabel(d,i,list){
+  const l=d.label||'',front=/front|전면|user/i.test(l);
+  const sameSide=list.filter(x=>/front|전면|user/i.test(x.label||'')===front),n=sameSide.indexOf(d)+1;
+  return{name:(front?'전면 ':'후면 ')+n,sub:l.replace(/,?\s*facing (back|front)/i,'')||('카메라 '+(i+1)),front};
+}
+async function openPicker(){
+  try{cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')}catch(e){cams=[]}
+  const box=$('plist');box.textContent='';
+  const list=cams.map((d,i)=>({d,...camLabel(d,i,cams)})).sort((a,b)=>a.front-b.front);
+  list.forEach(c=>{const b=document.createElement('button');b.dataset.id=c.d.deviceId;const t=document.createElement('span');t.textContent=c.name;const sm=document.createElement('small');sm.textContent=c.sub;b.append(t,sm);
+    b.addEventListener('click',async()=>{$('pinfo').textContent='카메라 바꾸는 중…';const ok=await camStart(c.d.deviceId);markCam();showCamInfo(c.name);if(ok)$('ov').classList.add('hide')});box.append(b)});
+  markCam();showCamInfo();
+  $('ov').classList.add('hide');$('camSw').classList.add('hide');$('pick').classList.remove('hide');
+  if(cams.length<=1)$('pinfo').textContent='이 기기에서 브라우저가 쓸 수 있는 카메라가 1개뿐입니다.';
+}
+function markCam(){const id=track&&track.getSettings().deviceId;$('plist').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id))}
+function showCamInfo(name){
+  if(!track)return;const st=track.getSettings(),fc=caps.focusDistance,zc=caps.zoom;
+  const cur=name||([...$('plist').querySelectorAll('button')].find(b=>b.dataset.id===st.deviceId)||{}).firstChild?.textContent||'';
+  const parts=[`${cur} · ${vid.videoWidth||st.width}×${vid.videoHeight||st.height}`];
+  parts.push(fc&&(!caps.focusMode||caps.focusMode.includes('manual'))?`수동 초점 가능: ${fmt(fc.min)} ~ ${fmt(fc.max)}, 한 칸 ${fmt(fc.step)}`:'수동 초점 안 됨 (자동 초점만)');
+  if(zc)parts.push(`확대 ${(+zc.min).toFixed(1)}~${(+zc.max).toFixed(1)}×`);
+  $('pinfo').textContent=parts.join(' · ');
+}
+vid.addEventListener('loadedmetadata',()=>{if(!$('pick').classList.contains('hide'))showCamInfo()});
+$('pickOk').addEventListener('click',()=>{
+  const id=track&&track.getSettings().deviceId;try{if(id)localStorage.setItem('fs_cam',id)}catch(e){}
+  $('pick').classList.add('hide');$('ov').classList.remove('hide');$('camSw').classList.remove('hide');
+  cmsg('카메라를 골랐습니다. 화면 아래 초점 막대로 맞춰 보세요.');
+});
+$('camSw').addEventListener('click',openPicker);
 /* ---------- 설정 표시 ---------- */
 [['win','winO',' px'],['sm','smO',''],['bg','bgO','%']].forEach(([a,b,u])=>{const f=()=>$(b).textContent=$(a).value+u;$(a).addEventListener('input',f);f()});
 
