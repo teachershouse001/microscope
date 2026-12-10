@@ -106,6 +106,10 @@ body.lock{overflow:hidden}
 .done p{margin:0 0 12px;font-size:16px}
 .done .ovr button{min-height:48px}
 .ovr2{margin-top:0}
+.inv{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.inv[aria-pressed=true]{background:rgba(224,17,95,.6)}
+#ofdL,#ofdR{font-size:12px;opacity:.85}
+input[type=range].rev{direction:rtl}
 .ring{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;border:2px solid #ffd54a;border-radius:8px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.4);animation:rg .35s ease-out}
 .ring.ok{border-color:#3ddc84}.ring.bad{border-color:#ff5a5a}
 @keyframes rg{from{transform:scale(1.5);opacity:.3}to{transform:scale(1);opacity:1}}
@@ -133,9 +137,9 @@ body.lock{overflow:hidden}
 <div class="zlab hide" id="zlab"></div>
 <div class="ov hide" id="ov">
 <div class="tip" id="tip">화면을 누르면 그 자리에 자동 초점 · 두 손가락으로 확대</div>
-<div class="fl"><span>초점</span><input type="range" id="ofd" aria-label="초점"><output id="ofdO">–</output></div>
+<div class="fl"><span id="ofdL">위</span><input type="range" id="ofd" aria-label="초점"><span id="ofdR">아래</span><output id="ofdO">–</output><button id="oinv" class="inv" aria-label="초점 방향 뒤집기">⇅ 방향</button></div>
 <div class="ovr">
-<button id="ofdM" aria-label="초점 한 칸 가깝게">−1칸</button><button id="ofdP" aria-label="초점 한 칸 멀게">+1칸</button>
+<button id="ofdM" aria-label="초점 위로 한 칸">▲ 위로<small>길게: 계속</small></button><button id="ofdP" aria-label="초점 아래로 한 칸">▼ 아래로<small>길게: 계속</small></button>
 <button id="oset0">시작<small id="o0">–</small></button><button id="oset1">끝<small id="o1">–</small></button>
 </div>
 <div class="ovr ovr2">
@@ -161,7 +165,7 @@ body.lock{overflow:hidden}
 <div>
 <div class="opt"><label for="fd">초점 (수동)</label><output id="fdO">–</output>
 <input type="range" id="fd" disabled>
-<div class="fine" style="grid-column:1/-1"><button class="btn" id="fdM" disabled>−1칸</button><button class="btn" id="fdP" disabled>+1칸</button><button class="btn" id="af" disabled>자동 초점</button></div>
+<div class="fine" style="grid-column:1/-1"><button class="btn" id="fdM" disabled>▲ 위로</button><button class="btn" id="fdP" disabled>▼ 아래로</button><button class="btn" id="finv" disabled>⇅ 방향 뒤집기</button><button class="btn" id="af" disabled>자동 초점</button></div>
 <small id="fdInfo">카메라를 켜면 이 휴대폰이 허용하는 초점 범위와 한 칸 크기가 표시됩니다. 값이 작을수록 가까운 곳에 초점이 맞습니다.</small></div>
 <div class="opt" id="zoomRow"><label for="zm">확대</label><output id="zmO">–</output><input type="range" id="zm" disabled></div>
 <div class="opt"><label for="torch">조명(플래시)</label><input type="checkbox" id="torch" disabled></div>
@@ -504,11 +508,11 @@ async function camStart(devId){
   const st=track.getSettings?track.getSettings():{};
   // 초점
   const fd=$('fd'),fc=caps.focusDistance,manualOK=fc&&(!caps.focusMode||caps.focusMode.includes('manual'));
-  ['fd','fdM','fdP','af','set0','set1','sweep'].forEach(id=>$(id).disabled=!manualOK);
+  ['fd','fdM','fdP','finv','af','set0','set1','sweep'].forEach(id=>$(id).disabled=!manualOK);
   if(manualOK){
     fd.min=fc.min;fd.max=fc.max;fd.step=fc.step||((fc.max-fc.min)/200);
     const v=st.focusDistance!=null?st.focusDistance:fc.min;fd.value=v;$('fdO').textContent=fmt(+fd.value);
-    $('fdInfo').textContent=`이 휴대폰의 초점 범위: ${fmt(fc.min)} ~ ${fmt(fc.max)}, 한 칸: ${fmt(+fd.step)} (총 약 ${Math.round((fc.max-fc.min)/fd.step)}칸). 값이 작을수록 가까운 곳에 초점이 맞습니다.`;
+    $('fdInfo').textContent=`이 휴대폰의 초점 범위: ${fmt(fc.min)} ~ ${fmt(fc.max)}, 한 칸: ${fmt(+fd.step)} (총 약 ${Math.round((fc.max-fc.min)/fd.step)}칸). ▲위로는 물체 꼭대기 쪽, ▼아래로는 물체 아래쪽(더 깊은 곳)으로 초점이 갑니다. 반대로 움직이면 ‘⇅ 방향’을 누르세요.`;
     $('sw0').value=+(+fc.min).toFixed(4);$('sw1').value=+Math.min(fc.max,fc.min+(fc.max-fc.min)*.3).toFixed(4);
     const o=$('ofd');o.min=fd.min;o.max=fd.max;o.step=fd.step;o.value=fd.value;$('ofdO').textContent=fmt(+fd.value);
     syncOv();
@@ -523,17 +527,17 @@ async function camStart(devId){
   if(zc){zm.disabled=false;zm.min=zc.min;zm.max=zc.max;zm.step=zc.step||.1;zm.value=st.zoom||zc.min;$('zmO').textContent=(+zm.value).toFixed(1)+'×'}
   $('torch').disabled=!caps.torch;
   $('ov').classList.remove('hide');$('goFull').disabled=false;
-  ['ofd','ofdM','ofdP','oset0','oset1','oaf','osweep'].forEach(id=>$(id).disabled=!manualOK);
+  ['ofd','ofdM','ofdP','oinv','oset0','oset1','oaf','osweep'].forEach(id=>$(id).disabled=!manualOK);
   badge();return true;
 }
 function badge(){if(!track)return;const st=track.getSettings();$('badge').textContent=`${vid.videoWidth||st.width}×${vid.videoHeight||st.height}`+(st.focusDistance!=null?` · 초점 ${fmt(st.focusDistance)}`:'')}
 async function setFocus(v){
-  if(!track)return;const fc=caps.focusDistance;v=Math.max(fc.min,Math.min(fc.max,v));
+  if(!track)return;const fd=$('fd');v=Math.max(+fd.min,Math.min(+fd.max,v));
   await track.applyConstraints({advanced:[{focusMode:'manual',focusDistance:v}]});
   $('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v);badge();
 }
 function camStop(){$('ov').classList.add('hide');$('pick').classList.add('hide');$('camSw').classList.add('hide');$('goFull').disabled=true;if(stream)stream.getTracks().forEach(t=>t.stop());stream=track=null;vid.srcObject=null;camUI(false);
-  ['fd','fdM','fdP','af','set0','set1','sweep','zm','torch'].forEach(id=>$(id).disabled=true);cmsg('카메라를 껐습니다.')}
+  ['fd','fdM','fdP','finv','af','set0','set1','sweep','zm','torch'].forEach(id=>$(id).disabled=true);cmsg('카메라를 껐습니다.')}
 function grab(name){
   const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return false;
   let W,H;if(frames.length){W=frames[0].img.width;H=frames[0].img.height}else{const sc=Math.min(1,+$('size').value/Math.max(vw,vh));W=Math.round(vw*sc);H=Math.round(vh*sc)}
@@ -548,8 +552,21 @@ $('goFull').addEventListener('click',enterFull);
 $('snapBtn').addEventListener('click',()=>{if(grab(camName())){showThumbs();msg(`${frames.length}장 모였습니다.`+(frames.length<3?' 3장 이상 필요합니다.':''))}});
 let fdT=null;
 $('fd').addEventListener('input',()=>{$('fdO').textContent=fmt(+$('fd').value);clearTimeout(fdT);fdT=setTimeout(()=>setFocus(+$('fd').value).catch(e=>cmsg('초점 변경 실패: '+e.message)),60)});
-const stepBy=k=>setFocus(+$('fd').value+k*(+$('fd').step)).catch(e=>cmsg('초점 변경 실패: '+e.message));
-$('fdM').addEventListener('click',()=>stepBy(-1));$('fdP').addEventListener('click',()=>stepBy(1));
+// 아래로(+1) = 물체 쪽으로 더 깊이 = 초점 거리 값 증가. '방향 뒤집기'면 반대.
+let inv=false;try{inv=localStorage.getItem('fs_inv')==='1'}catch(e){}
+const stepBy=k=>{const f=$('fd');return setFocus(+f.value+(inv?-k:k)*(+f.step)).catch(e=>cmsg('초점 변경 실패: '+e.message))};
+function applyInv(){['fd','ofd'].forEach(id=>$(id).classList.toggle('rev',inv));$('oinv').setAttribute('aria-pressed',inv);$('finv').setAttribute('aria-pressed',inv);$('finv').textContent=inv?'⇅ 방향: 뒤집힘':'⇅ 방향 뒤집기'}
+function toggleInv(){inv=!inv;try{localStorage.setItem('fs_inv',inv?'1':'0')}catch(e){}applyInv();$('badge').textContent=inv?'초점 방향을 뒤집었습니다':'초점 방향: 기본'}
+$('oinv').addEventListener('click',toggleInv);$('finv').addEventListener('click',toggleInv);applyInv();
+// 누르고 있으면 계속 움직이기
+function holdBtn(id,k){const b=$(id);let t1=null,t2=null;
+  const stop=()=>{clearTimeout(t1);clearInterval(t2);t1=t2=null};
+  b.addEventListener('pointerdown',e=>{if(b.disabled)return;e.preventDefault();stepBy(k);stop();t1=setTimeout(()=>{t2=setInterval(()=>stepBy(k),90)},380)});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+  b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();stepBy(k)}});
+}
+holdBtn('fdM',-1);holdBtn('fdP',1);holdBtn('ofdM',-1);holdBtn('ofdP',1);
 $('af').addEventListener('click',async()=>{try{const m=caps.focusMode||[];await track.applyConstraints({advanced:[{focusMode:m.includes('continuous')?'continuous':'single-shot'}]});cmsg('자동 초점으로 돌렸습니다. 슬라이더를 움직이면 다시 수동이 됩니다.');setTimeout(badge,800)}catch(e){cmsg('자동 초점 전환 실패: '+e.message)}});
 $('zm').addEventListener('input',()=>{zCur=+$('zm').value;$('zmO').textContent=(+$('zm').value).toFixed(1)+'×';track&&track.applyConstraints({advanced:[{zoom:+$('zm').value}]}).catch(()=>{})});
 $('torch').addEventListener('change',()=>{track&&track.applyConstraints({advanced:[{torch:$('torch').checked}]}).catch(e=>cmsg('조명 실패: '+e.message))});
@@ -588,7 +605,7 @@ function syncOv(){$('o0').textContent=fmt(+$('sw0').value);$('o1').textContent=f
 ['sw0','sw1','swN'].forEach(id=>$(id).addEventListener('input',syncOv));
 let ofdT=null;
 $('ofd').addEventListener('input',()=>{const v=+$('ofd').value;$('ofdO').textContent=fmt(v);$('fd').value=v;$('fdO').textContent=fmt(v);clearTimeout(ofdT);ofdT=setTimeout(()=>setFocus(v).catch(e=>cmsg('초점 변경 실패: '+e.message)),60)});
-$('ofdM').addEventListener('click',()=>stepBy(-1));$('ofdP').addEventListener('click',()=>stepBy(1));
+
 $('oset0').addEventListener('click',()=>{$('sw0').value=$('fd').value;syncOv();flash('oset0')});
 $('oset1').addEventListener('click',()=>{$('sw1').value=$('fd').value;syncOv();flash('oset1')});
 $('osnap').addEventListener('click',()=>$('snapBtn').click());
@@ -687,7 +704,7 @@ vid.addEventListener('click',async e=>{
   let last=null,same=0;
   for(let i=0;i<10&&seq===tapSeq;i++){
     await sleep(200);const v=track&&track.getSettings().focusDistance;
-    if(v!=null){$('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v);badge();
+    if(v!=null){for(const id of ['fd','ofd']){const r=$(id);if(v<+r.min)r.min=v;if(v>+r.max)r.max=v}$('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v);badge();
       if(last!=null&&Math.abs(v-last)<1e-6){if(++same>=2)break}else same=0;last=v}
   }
   if(seq===tapSeq){ringAt(e.clientX,e.clientY,'ok');if(last!=null)$('badge').textContent+=' · AF 완료'}
