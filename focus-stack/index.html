@@ -110,7 +110,8 @@ body.lock{overflow:hidden}
 .ring.ok{border-color:#3ddc84}.ring.bad{border-color:#ff5a5a}
 @keyframes rg{from{transform:scale(1.5);opacity:.3}to{transform:scale(1);opacity:1}}
 .tip{align-self:center;font-size:13px;background:rgba(0,0,0,.45);padding:4px 12px;border-radius:999px;text-shadow:none}
-.vbox video{cursor:crosshair}
+.vbox video{cursor:crosshair;touch-action:none;transform-origin:50% 50%}
+.zlab{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font-size:22px;font-weight:700;padding:6px 18px;border-radius:999px;pointer-events:none;font-variant-numeric:tabular-nums}
 .swbtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(max(10px,env(safe-area-inset-right)) + 58px);height:48px;padding:0 14px;border-radius:24px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:14px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .vbox:not(.full) .swbtn{top:8px;right:8px;height:38px}
 .pick{position:absolute;left:0;right:0;bottom:0;padding:14px max(12px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(0,0,0,.8) 18%);color:#fff;z-index:2}
@@ -129,8 +130,9 @@ body.lock{overflow:hidden}
 <div>
 <div class="vbox"><video id="vid" playsinline muted></video><div class="ph" id="ph">‘카메라 켜기’를 누르세요.<br>휴대폰은 받침대에 고정하는 것이 좋습니다.</div><span class="badge hide" id="badge"></span>
 <div class="ring hide" id="ring"></div>
+<div class="zlab hide" id="zlab"></div>
 <div class="ov hide" id="ov">
-<div class="tip" id="tip">화면을 누르면 그 자리에 자동 초점을 맞춥니다</div>
+<div class="tip" id="tip">화면을 누르면 그 자리에 자동 초점 · 두 손가락으로 확대</div>
 <div class="fl"><span>초점</span><input type="range" id="ofd" aria-label="초점"><output id="ofdO">–</output></div>
 <div class="ovr">
 <button id="ofdM" aria-label="초점 한 칸 가깝게">−1칸</button><button id="ofdP" aria-label="초점 한 칸 멀게">+1칸</button>
@@ -516,6 +518,7 @@ async function camStart(devId){
     cmsg('카메라가 켜졌습니다. 수동 초점은 지원되지 않아 자동 초점으로 찍힙니다.');
   }
   // 확대
+  cssZ=1;vid.style.transform='';zCur=(caps.zoom&&(st.zoom||caps.zoom.min))||1;
   const zc=caps.zoom,zm=$('zm');$('zoomRow').classList.toggle('hide',!zc);
   if(zc){zm.disabled=false;zm.min=zc.min;zm.max=zc.max;zm.step=zc.step||.1;zm.value=st.zoom||zc.min;$('zmO').textContent=(+zm.value).toFixed(1)+'×'}
   $('torch').disabled=!caps.torch;
@@ -534,7 +537,7 @@ function camStop(){$('ov').classList.add('hide');$('pick').classList.add('hide')
 function grab(name){
   const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return false;
   let W,H;if(frames.length){W=frames[0].img.width;H=frames[0].img.height}else{const sc=Math.min(1,+$('size').value/Math.max(vw,vh));W=Math.round(vw*sc);H=Math.round(vh*sc)}
-  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(vid,0,0,W,H);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});if(cssZ>1){const sw=vw/cssZ,sh=vh/cssZ;x.drawImage(vid,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,W,H)}else x.drawImage(vid,0,0,W,H);
   frames.push({name,img:x.getImageData(0,0,W,H)});return true;
 }
 const camName=()=>'촬영_'+String(frames.length+1).padStart(2,'0')+(track&&track.getSettings().focusDistance!=null?'_f'+fmt(track.getSettings().focusDistance):'');
@@ -548,7 +551,7 @@ $('fd').addEventListener('input',()=>{$('fdO').textContent=fmt(+$('fd').value);c
 const stepBy=k=>setFocus(+$('fd').value+k*(+$('fd').step)).catch(e=>cmsg('초점 변경 실패: '+e.message));
 $('fdM').addEventListener('click',()=>stepBy(-1));$('fdP').addEventListener('click',()=>stepBy(1));
 $('af').addEventListener('click',async()=>{try{const m=caps.focusMode||[];await track.applyConstraints({advanced:[{focusMode:m.includes('continuous')?'continuous':'single-shot'}]});cmsg('자동 초점으로 돌렸습니다. 슬라이더를 움직이면 다시 수동이 됩니다.');setTimeout(badge,800)}catch(e){cmsg('자동 초점 전환 실패: '+e.message)}});
-$('zm').addEventListener('input',()=>{$('zmO').textContent=(+$('zm').value).toFixed(1)+'×';track&&track.applyConstraints({advanced:[{zoom:+$('zm').value}]}).catch(()=>{})});
+$('zm').addEventListener('input',()=>{zCur=+$('zm').value;$('zmO').textContent=(+$('zm').value).toFixed(1)+'×';track&&track.applyConstraints({advanced:[{zoom:+$('zm').value}]}).catch(()=>{})});
 $('torch').addEventListener('change',()=>{track&&track.applyConstraints({advanced:[{torch:$('torch').checked}]}).catch(e=>cmsg('조명 실패: '+e.message))});
 $('set0').addEventListener('click',()=>{$('sw0').value=$('fd').value;syncOv()});$('set1').addEventListener('click',()=>{$('sw1').value=$('fd').value;syncOv()});
 $('sweep').addEventListener('click',()=>{
@@ -648,14 +651,32 @@ $('pickOk').addEventListener('click',()=>{
 });
 $('camSw').addEventListener('click',openPicker);
 
+
+/* ---------- 두 손가락 줌 ---------- */
+let cssZ=1,zCur=1,pz=null,lastPinch=0,zRaf=0,zWant=1,zlabT=null;
+const tdist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+function setZoom(z){
+  const zc=caps.zoom;
+  if(zc){z=Math.max(+zc.min,Math.min(+zc.max,z));zCur=z;zWant=z;
+    if(!zRaf)zRaf=requestAnimationFrame(()=>{zRaf=0;track&&track.applyConstraints({advanced:[{zoom:zWant}]}).catch(()=>{})});
+    $('zm').value=z;$('zmO').textContent=z.toFixed(1)+'×';
+  }else{z=Math.max(1,Math.min(6,z));zCur=cssZ=z;vid.style.transform=z>1?`scale(${z})`:''}
+  const l=$('zlab');l.textContent=z.toFixed(1)+'×'+(zc?'':' (화면 확대)');l.classList.remove('hide');clearTimeout(zlabT);zlabT=setTimeout(()=>l.classList.add('hide'),900);
+}
+vid.addEventListener('touchstart',e=>{if(!track)return;if(e.touches.length===2){e.preventDefault();pz={d:tdist(e.touches),z:zCur}}},{passive:false});
+vid.addEventListener('touchmove',e=>{if(pz&&e.touches.length===2){e.preventDefault();setZoom(pz.z*tdist(e.touches)/pz.d)}},{passive:false});
+const pend=e=>{if(pz&&e.touches.length<2){pz=null;lastPinch=Date.now()}};
+vid.addEventListener('touchend',pend);vid.addEventListener('touchcancel',pend);
+vid.addEventListener('wheel',e=>{if(!track)return;e.preventDefault();setZoom(zCur*Math.exp(-e.deltaY*.002))},{passive:false});
+vid.addEventListener('dblclick',()=>{if(track)setZoom(caps.zoom?+caps.zoom.min:1)});
 /* ---------- 화면 눌러 자동 초점 ---------- */
 let ringT=null,tapSeq=0;
 function ringAt(px,py,cls){const r=$('ring'),b=vbox.getBoundingClientRect();r.className='ring'+(cls?' '+cls:'');r.style.left=(px-b.left)+'px';r.style.top=(py-b.top)+'px';void r.offsetWidth;clearTimeout(ringT);if(cls)ringT=setTimeout(()=>r.classList.add('hide'),1200)}
 vid.addEventListener('click',async e=>{
-  if(!track||busy)return;
-  const rc=vid.getBoundingClientRect(),vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return;
+  if(!track||busy||Date.now()-lastPinch<500)return;
+  const rc=vbox.getBoundingClientRect(),vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return;
   const sc=Math.min(rc.width/vw,rc.height/vh),dw=vw*sc,dh=vh*sc,ox=(rc.width-dw)/2,oy=(rc.height-dh)/2;
-  const x=(e.clientX-rc.left-ox)/dw,y=(e.clientY-rc.top-oy)/dh;if(x<0||x>1||y<0||y>1)return;
+  let x=(e.clientX-rc.left-ox)/dw,y=(e.clientY-rc.top-oy)/dh;if(cssZ>1){x=.5+(x-.5)/cssZ;y=.5+(y-.5)/cssZ}if(x<0||x>1||y<0||y>1)return;
   $('tip').classList.add('hide');ringAt(e.clientX,e.clientY,'');
   const seq=++tapSeq,modes=caps.focusMode||[];
   const mode=modes.includes('single-shot')?'single-shot':modes.includes('continuous')?'continuous':null;
