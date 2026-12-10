@@ -95,7 +95,7 @@ button,select,input{font:inherit;color:inherit}
 body.lock{overflow:hidden}
 .vbox.full{position:fixed;inset:0;z-index:1000;border-radius:0;aspect-ratio:auto;width:100vw;height:100vh;height:100dvh}
 .vbox.full .ov{background:none;padding:10px max(12px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-.vbox.full .badge{top:calc(12px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+.vbox.full .badge{top:calc(12px + env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));max-width:calc(100% - 230px);line-height:1.35}
 .vbox.full .ovr button{background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.5);text-shadow:0 1px 2px rgba(0,0,0,.7);min-height:52px;font-size:15px}
 .vbox.full .ovr button.go{background:rgba(224,17,95,.6);border-color:rgba(255,120,170,.8)}
 .vbox.full .fl{text-shadow:0 1px 2px rgba(0,0,0,.8);font-size:14px}
@@ -106,6 +106,11 @@ body.lock{overflow:hidden}
 .done p{margin:0 0 12px;font-size:16px}
 .done .ovr button{min-height:48px}
 .ovr2{margin-top:0}
+.ring{position:absolute;width:76px;height:76px;margin:-38px 0 0 -38px;border:2px solid #ffd54a;border-radius:8px;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.4);animation:rg .35s ease-out}
+.ring.ok{border-color:#3ddc84}.ring.bad{border-color:#ff5a5a}
+@keyframes rg{from{transform:scale(1.5);opacity:.3}to{transform:scale(1);opacity:1}}
+.tip{align-self:center;font-size:13px;background:rgba(0,0,0,.45);padding:4px 12px;border-radius:999px;text-shadow:none}
+.vbox video{cursor:crosshair}
 .swbtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(max(10px,env(safe-area-inset-right)) + 58px);height:48px;padding:0 14px;border-radius:24px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:14px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .vbox:not(.full) .swbtn{top:8px;right:8px;height:38px}
 .pick{position:absolute;left:0;right:0;bottom:0;padding:14px max(12px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(0,0,0,.8) 18%);color:#fff;z-index:2}
@@ -123,7 +128,9 @@ body.lock{overflow:hidden}
 <div class="camgrid">
 <div>
 <div class="vbox"><video id="vid" playsinline muted></video><div class="ph" id="ph">‘카메라 켜기’를 누르세요.<br>휴대폰은 받침대에 고정하는 것이 좋습니다.</div><span class="badge hide" id="badge"></span>
+<div class="ring hide" id="ring"></div>
 <div class="ov hide" id="ov">
+<div class="tip" id="tip">화면을 누르면 그 자리에 자동 초점을 맞춥니다</div>
 <div class="fl"><span>초점</span><input type="range" id="ofd" aria-label="초점"><output id="ofdO">–</output></div>
 <div class="ovr">
 <button id="ofdM" aria-label="초점 한 칸 가깝게">−1칸</button><button id="ofdP" aria-label="초점 한 칸 멀게">+1칸</button>
@@ -640,6 +647,30 @@ $('pickOk').addEventListener('click',()=>{
   cmsg('카메라를 골랐습니다. 화면 아래 초점 막대로 맞춰 보세요.');
 });
 $('camSw').addEventListener('click',openPicker);
+
+/* ---------- 화면 눌러 자동 초점 ---------- */
+let ringT=null,tapSeq=0;
+function ringAt(px,py,cls){const r=$('ring'),b=vbox.getBoundingClientRect();r.className='ring'+(cls?' '+cls:'');r.style.left=(px-b.left)+'px';r.style.top=(py-b.top)+'px';void r.offsetWidth;clearTimeout(ringT);if(cls)ringT=setTimeout(()=>r.classList.add('hide'),1200)}
+vid.addEventListener('click',async e=>{
+  if(!track||busy)return;
+  const rc=vid.getBoundingClientRect(),vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return;
+  const sc=Math.min(rc.width/vw,rc.height/vh),dw=vw*sc,dh=vh*sc,ox=(rc.width-dw)/2,oy=(rc.height-dh)/2;
+  const x=(e.clientX-rc.left-ox)/dw,y=(e.clientY-rc.top-oy)/dh;if(x<0||x>1||y<0||y>1)return;
+  $('tip').classList.add('hide');ringAt(e.clientX,e.clientY,'');
+  const seq=++tapSeq,modes=caps.focusMode||[];
+  const mode=modes.includes('single-shot')?'single-shot':modes.includes('continuous')?'continuous':null;
+  if(!mode){ringAt(e.clientX,e.clientY,'bad');$('badge').textContent='이 카메라는 자동 초점을 지원하지 않습니다';return}
+  try{await track.applyConstraints({advanced:[{focusMode:mode,pointsOfInterest:[{x,y}]}]})}
+  catch(err){try{await track.applyConstraints({advanced:[{focusMode:mode}]})}catch(e2){ringAt(e.clientX,e.clientY,'bad');return}}
+  // 초점이 자리 잡을 때까지 값 읽어 막대에 반영
+  let last=null,same=0;
+  for(let i=0;i<10&&seq===tapSeq;i++){
+    await sleep(200);const v=track&&track.getSettings().focusDistance;
+    if(v!=null){$('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v);badge();
+      if(last!=null&&Math.abs(v-last)<1e-6){if(++same>=2)break}else same=0;last=v}
+  }
+  if(seq===tapSeq){ringAt(e.clientX,e.clientY,'ok');if(last!=null)$('badge').textContent+=' · AF 완료'}
+});
 /* ---------- 설정 표시 ---------- */
 [['win','winO',' px'],['sm','smO',''],['bg','bgO','%']].forEach(([a,b,u])=>{const f=()=>$(b).textContent=$(a).value+u;$(a).addEventListener('input',f);f()});
 
