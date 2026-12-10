@@ -82,13 +82,29 @@ button,select,input{font:inherit;color:inherit}
 .sweep{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-top:6px}
 .sweep label{font-size:14px;color:var(--soft);display:flex;flex-direction:column;gap:4px}
 .sweep input{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:16px;width:100%}
+.ov{position:absolute;left:0;right:0;bottom:0;padding:8px 10px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75) 30%);color:#fff;display:flex;flex-direction:column;gap:6px}
+.ov .fl{display:flex;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.ov input[type=range]{flex:1;accent-color:#ff4d8d;height:32px}
+.ovr{display:flex;gap:6px}
+.ovr button{flex:1;min-height:46px;border:1px solid rgba(255,255,255,.35);border-radius:10px;background:rgba(20,30,60,.7);color:#fff;font:inherit;font-size:14px;line-height:1.1;cursor:pointer;padding:2px 4px}
+.ovr button small{display:block;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
+.ovr button.go{background:#e0115f;border-color:#e0115f;font-weight:700}
+.ovr button:disabled{opacity:.4}
+@media(max-width:600px){.vbox{aspect-ratio:3/4}}
 .hide{display:none!important}
 </style>
 <section class="card cam">
 <h2>0. 카메라로 바로 찍기</h2>
 <div class="camgrid">
 <div>
-<div class="vbox"><video id="vid" playsinline muted></video><div class="ph" id="ph">‘카메라 켜기’를 누르세요.<br>휴대폰은 받침대에 고정하는 것이 좋습니다.</div><span class="badge hide" id="badge"></span></div>
+<div class="vbox"><video id="vid" playsinline muted></video><div class="ph" id="ph">‘카메라 켜기’를 누르세요.<br>휴대폰은 받침대에 고정하는 것이 좋습니다.</div><span class="badge hide" id="badge"></span>
+<div class="ov hide" id="ov">
+<div class="fl"><span>초점</span><input type="range" id="ofd" aria-label="초점"><output id="ofdO">–</output></div>
+<div class="ovr">
+<button id="ofdM" aria-label="초점 한 칸 가깝게">−1칸</button><button id="ofdP" aria-label="초점 한 칸 멀게">+1칸</button>
+<button id="oset0">시작<small id="o0">–</small></button><button id="oset1">끝<small id="o1">–</small></button>
+<button id="osnap">1장</button><button id="osweep" class="go">연속<small id="oN">15장</small></button>
+</div></div></div>
 <div class="row">
 <button class="btn main" id="camOn">카메라 켜기</button>
 <button class="btn" id="snapBtn" disabled>한 장 찍기</button>
@@ -434,7 +450,9 @@ async function camStart(){
     const v=st.focusDistance!=null?st.focusDistance:fc.min;fd.value=v;$('fdO').textContent=fmt(+fd.value);
     $('fdInfo').textContent=`이 휴대폰의 초점 범위: ${fmt(fc.min)} ~ ${fmt(fc.max)}, 한 칸: ${fmt(+fd.step)} (총 약 ${Math.round((fc.max-fc.min)/fd.step)}칸). 값이 작을수록 가까운 곳에 초점이 맞습니다.`;
     $('sw0').value=+(+fc.min).toFixed(4);$('sw1').value=+Math.min(fc.max,fc.min+(fc.max-fc.min)*.3).toFixed(4);
-    cmsg('카메라가 켜졌습니다. 초점 슬라이더로 맞춰 보세요.');
+    const o=$('ofd');o.min=fd.min;o.max=fd.max;o.step=fd.step;o.value=fd.value;$('ofdO').textContent=fmt(+fd.value);
+    $('ov').classList.remove('hide');syncOv();
+    cmsg('카메라가 켜졌습니다. 화면 아래 초점 막대로 맞춰 보세요.');
   }else{
     $('fdInfo').textContent='이 휴대폰(또는 브라우저)은 웹에서 수동 초점을 지원하지 않습니다. 화면을 고정한 채 물체를 조금씩 움직이거나, 기본 카메라 앱의 프로 모드를 쓰세요.';
     cmsg('카메라가 켜졌습니다. 수동 초점은 지원되지 않아 자동 초점으로 찍힙니다.');
@@ -449,9 +467,9 @@ function badge(){if(!track)return;const st=track.getSettings();$('badge').textCo
 async function setFocus(v){
   if(!track)return;const fc=caps.focusDistance;v=Math.max(fc.min,Math.min(fc.max,v));
   await track.applyConstraints({advanced:[{focusMode:'manual',focusDistance:v}]});
-  $('fd').value=v;$('fdO').textContent=fmt(v);badge();
+  $('fd').value=v;$('fdO').textContent=fmt(v);$('ofd').value=v;$('ofdO').textContent=fmt(v);badge();
 }
-function camStop(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=track=null;vid.srcObject=null;camUI(false);
+function camStop(){$('ov').classList.add('hide');if(stream)stream.getTracks().forEach(t=>t.stop());stream=track=null;vid.srcObject=null;camUI(false);
   ['fd','fdM','fdP','af','set0','set1','sweep','zm','torch'].forEach(id=>$(id).disabled=true);cmsg('카메라를 껐습니다.')}
 function grab(name){
   const vw=vid.videoWidth,vh=vid.videoHeight;if(!vw)return false;
@@ -469,7 +487,7 @@ $('fdM').addEventListener('click',()=>stepBy(-1));$('fdP').addEventListener('cli
 $('af').addEventListener('click',async()=>{try{const m=caps.focusMode||[];await track.applyConstraints({advanced:[{focusMode:m.includes('continuous')?'continuous':'single-shot'}]});cmsg('자동 초점으로 돌렸습니다. 슬라이더를 움직이면 다시 수동이 됩니다.');setTimeout(badge,800)}catch(e){cmsg('자동 초점 전환 실패: '+e.message)}});
 $('zm').addEventListener('input',()=>{$('zmO').textContent=(+$('zm').value).toFixed(1)+'×';track&&track.applyConstraints({advanced:[{zoom:+$('zm').value}]}).catch(()=>{})});
 $('torch').addEventListener('change',()=>{track&&track.applyConstraints({advanced:[{torch:$('torch').checked}]}).catch(e=>cmsg('조명 실패: '+e.message))});
-$('set0').addEventListener('click',()=>{$('sw0').value=$('fd').value});$('set1').addEventListener('click',()=>{$('sw1').value=$('fd').value});
+$('set0').addEventListener('click',()=>{$('sw0').value=$('fd').value;syncOv()});$('set1').addEventListener('click',()=>{$('sw1').value=$('fd').value;syncOv()});
 $('sweep').addEventListener('click',async()=>{
   if(busy){busy=false;return}
   const a=+$('sw0').value,b=+$('sw1').value,N=Math.max(3,Math.min(60,+$('swN').value|0)),wait=Math.max(100,+$('swW').value||500);
@@ -483,7 +501,7 @@ $('sweep').addEventListener('click',async()=>{
     for(let k=0;k<N&&busy;k++){
       await setFocus(a+(b-a)*k/(N-1));await sleep(wait);
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-      grab(camName());msg(`연속 촬영 중… ${k+1}/${N}`);prog((k+1)/N);
+      grab(camName());msg(`연속 촬영 중… ${k+1}/${N}`);$('badge').textContent=`촬영 ${k+1}/${N}`;prog((k+1)/N);
       if(k%3===2||k===N-1)showThumbs();
     }
   }catch(e){cmsg('연속 촬영 중 오류: '+e.message)}
@@ -494,6 +512,19 @@ $('sweep').addEventListener('click',async()=>{
 let clearAsked=false;function confirmClear(){if(!clearAsked){clearAsked=true;cmsg('목록에 사진이 이미 있습니다. 새로 찍으려면 1번의 ‘비우기’를 누른 뒤 다시 ‘연속 촬영 시작’을 누르세요. 그대로 이어 붙이려면 한 번 더 누르세요.');return false}clearAsked=false;return true}
 $('native').addEventListener('change',()=>{const f=[...$('native').files];$('native').value='';if(f.length)loadFiles(f,true)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&busy)busy=false});
+
+/* ---------- 카메라 화면 위 조작판 ---------- */
+function syncOv(){$('o0').textContent=fmt(+$('sw0').value);$('o1').textContent=fmt(+$('sw1').value);$('oN').textContent=(+$('swN').value||15)+'장'}
+['sw0','sw1','swN'].forEach(id=>$(id).addEventListener('input',syncOv));
+let ofdT=null;
+$('ofd').addEventListener('input',()=>{const v=+$('ofd').value;$('ofdO').textContent=fmt(v);$('fd').value=v;$('fdO').textContent=fmt(v);clearTimeout(ofdT);ofdT=setTimeout(()=>setFocus(v).catch(e=>cmsg('초점 변경 실패: '+e.message)),60)});
+$('ofdM').addEventListener('click',()=>stepBy(-1));$('ofdP').addEventListener('click',()=>stepBy(1));
+$('oset0').addEventListener('click',()=>{$('sw0').value=$('fd').value;syncOv();flash('oset0')});
+$('oset1').addEventListener('click',()=>{$('sw1').value=$('fd').value;syncOv();flash('oset1')});
+$('osnap').addEventListener('click',()=>$('snapBtn').click());
+$('osweep').addEventListener('click',()=>$('sweep').click());
+function flash(id){const b=$(id);b.style.background='#1f9d55';setTimeout(()=>b.style.background='',350)}
+new MutationObserver(()=>{const run=$('sweep').textContent==='멈추기';$('osweep').firstChild.textContent=run?'멈추기':'연속';['ofdM','ofdP','oset0','oset1','osnap'].forEach(id=>$(id).disabled=run);$('ofd').disabled=run}).observe($('sweep'),{childList:true,characterData:true,subtree:true});
 /* ---------- 설정 표시 ---------- */
 [['win','winO',' px'],['sm','smO',''],['bg','bgO','%']].forEach(([a,b,u])=>{const f=()=>$(b).textContent=$(a).value+u;$(a).addEventListener('input',f);f()});
 
